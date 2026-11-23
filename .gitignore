@@ -13,6 +13,7 @@ Share/DRalgoScripts/*
 Source/*Generator*.py
 Source/SummariseResults*.py
 Source/*private*.py
+Run/*
 
 *.txt
 *.sw*
