@@ -6,7 +6,6 @@ BLOOP/
 *.code-workspace
 *.spyproject
 
-**/OutputResult/*
 *Build*/*
 Testing
 .version.py

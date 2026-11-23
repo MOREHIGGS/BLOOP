@@ -11,7 +11,7 @@ import numpy as np
 import pdg
 import pytest
 from scipy.constants import physical_constants as constants
-from track_vev import cNlopt
+from utility import cNlopt
 
 ## Connecting is expensive so just do it once in global space to avoid passing it around
 api = pdg.connect()
@@ -24,8 +24,7 @@ def generateBenchmarks(args):
     if args.benchmarkType == "load":
         return 
      
-    moduleDirectory = Path(__file__).resolve().parent/"../Build"/args.modelDirectory 
-    (outputFilePath := Path(moduleDirectory/args.benchmarkFilePath)).parent.mkdir(exist_ok=True, parents=True)
+    (outputFilePath := Path(f"{args.resultsDirectory}/Benchmarks.json")).parent.mkdir(exist_ok=True, parents=True)
     
     if args.benchmarkType == "strongSubSet":
         with open(outputFilePath, "w") as fp:
@@ -506,3 +505,4 @@ class BmGeneratorUnitTests(TestCase):
             )
         except AssertionError:
             pytest.xfail("Fermi constant from Scipy isn't what we expect")
+
