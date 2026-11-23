@@ -12,10 +12,10 @@ Testing
 Share/DRalgoScripts/*
 Source/*Generator*.py
 Source/SummariseResults*.py
+Source/*private*.py
 
 *.txt
-*.swp
-*.swo
+*.sw*
 *.png
 *.pstats
 **/*.json
