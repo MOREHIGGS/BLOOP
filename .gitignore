@@ -7,7 +7,7 @@ BLOOP/
 *.spyproject
 
 **/OutputResult/*
-Build/*
+*Build*/*
 Testing
 .version.py
 Share/DRalgoScripts/*
