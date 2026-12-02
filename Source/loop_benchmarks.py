@@ -60,7 +60,10 @@ def loopBenchmarks(args):
         with Pool(args.workers) as pool:
             ## consider moving to apply_async to impose timeout for extra safety
             resultsGenerator = tqdm(
-                pool.imap_unordered(doBenchmarkWrapper, benchmarkGenerator, chunksize=args.chunkSize)
+                pool.imap_unordered(doBenchmarkWrapper, benchmarkGenerator, chunksize=args.chunkSize),
+                total = args.numBenchmarks,
+                desc = "Computing thermal history",
+                unit = "bm",
             )
 
             streamResultsOut(
