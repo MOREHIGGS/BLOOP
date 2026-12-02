@@ -158,9 +158,16 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
         cdef void match(double *params):
         {%- for symbol in allSymbols %}
             cdef double {{ symbol }} = params[{{ loop.index0 }}]
+            cdef double {{ symbol }}Buf 
         {%- endfor %}
         {%- for x, y  in HToS %}
+        {%- if not x == y %}
+            {{x}}Buf= {{y}}
+        
+        {%- for x, y  in SRGE %}
+        {%- if not x == y %}
             {{x}}= {{y}}
+        {%- endif %}
         {%- endfor %}
     """)).render(**locals())
 
