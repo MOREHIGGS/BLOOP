@@ -111,7 +111,7 @@ def runTests():
         )))
 
         for i in range(4):
-            with open("{loopOutDirectory}/BM_{i}.json", "r") as file:
+            with open(f"{loopOutDirectory}/BM_{i}.json", "r") as file:
                 bm = json.load(file)
 
             with open(
