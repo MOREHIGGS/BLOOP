@@ -9,7 +9,7 @@ from glob import glob
 from copy import copy
 from tqdm import tqdm
 from matplotlib import pyplot as plt
-from track_vev import cNlopt
+from utility import cNlopt
 
 api = pdg.connect()
 mHiggs = api.get_particle_by_name("H").mass
@@ -22,8 +22,8 @@ def generateBenchmarks(args):
     if args.benchmarkType == "load":
         return 
      
-    moduleDirectory = Path(__file__).resolve().parent/"../Build"/args.modelDirectory 
-    (outputFilePath := Path(moduleDirectory/args.benchmarkFilePath)).parent.mkdir(exist_ok=True, parents=True)
+    #moduleDirectory = Path(__file__).resolve().parent/args.resultsDirectory
+    (outputFilePath := Path(f"{args.resultsDirectory}/Benchmarks.json")).parent.mkdir(exist_ok=True, parents=True)
     
     bmdictList = []
     
@@ -34,10 +34,19 @@ def generateBenchmarks(args):
         bmGenerator = testDim6()     
 
     elif args.benchmarkType == "loadDDSafe":
-        bmGenerator = loadDDSafe(args.previousResultDirectory)     
+        bmGenerator = loadDDSafe(args.miscFilePath)     
 
     elif args.benchmarkType == "subSetDark":
-        bmGenerator = subSetDark(args.previousResultDirectory)     
+        bmGenerator = subSetDark(args.miscFilePath)     
+    
+    elif args.benchmarkType == "scanDim6":
+        bmGenerator = scanDim6()     
+    
+    elif args.benchmarkType == "scanDim6YOLO":
+        bmGenerator = scanDim6YOLO()     
+    
+    elif args.benchmarkType == "checkWFOPT":
+        bmGenerator = checkWFOPT(args.miscFilePath)     
     
     elif args.benchmarkType == "strongSubSet":
         bmGenerator = strongSubSet(args.previousResultDirectory)     
@@ -102,6 +111,7 @@ def generateBenchmarks(args):
         dataName.append("unBoundedList")
         
     resultsDir = Path(__file__).resolve().parent/f"../Run/{args.resultsDirectory}"
+    resultsDir.mkdir(exist_ok=True, parents=True)
     
     yAxisIndices = (6, 7, 8)
     for LamIdx, yIdx in enumerate(yAxisIndices):
@@ -142,7 +152,7 @@ def loadDDSafe(filename):
     #import json
     #with open(filename, "r") as file:
     #   datas = json.load(file)#.readlines()
-    with open(filename, "r") as file:
+    with open("B-LargerDark.txt", "r") as file:
        datas = file.readlines()
     datas = [data.split()[:13] for data in datas[2:] if data.split()[13] =="1"]
     datas= np.asarray(datas, dtype=np.float64)
@@ -157,20 +167,35 @@ def subSetDark(filename):
         results = json.load(file)
     
     change = 1.5
-    count = 0
     for result in results:
         if not result["failureReason"] and result["strong"]:
+            for x in result["PTData"]:
+                if x["strength"] >1:
+                    bmInput = result["bmInput"]
+                    #bmInput["$\\lambda_{12}$"] *= change
+                    bmInput["$\\lambda'_{12}$"] *= change
+                    #bmInput["$\\lambda_{11}$"] *= change
+                    #bmInput["$\\lambda_{22}$"] *= change
+                    yield _lagranianParamGen(
+                     *[val for val in bmInput.values()]
+                )
 
-            bmInput = result["bmInput"]
-            #bmInput["$\\lambda_{12}$"] *= change
-            #bmInput["$\\lambda'_{12}$"] *= change
-            #bmInput["$\\lambda_{11}$"] *= change
-            bmInput["$\\lambda_{22}$"] *= change
-            count+=1
-            a = [val for val in bmInput.values()]
-            yield _lagranianParamGen(
-             *a
-        )
+
+def checkWFOPT(filename):
+    with open(filename, "r") as file:
+        results = json.load(file)
+    
+    changes = (0.8, 1.2)
+    for result in results:
+        if result["bmNumber"] == 56:
+            break
+    
+    #for key, val in result["bmInput"].items():
+    #    for change in changes:
+    #        result["bmInput"][key] *= change
+    yield _lagranianParamGen(
+     *[val for val in result["bmInput"].values()]
+    )
 
 
 def increasedeltas(filename):
@@ -211,7 +236,80 @@ def testDim6():
     
 
 
+def scanDim6(seed = 1):
+    vsq = higgsVEV**2
+    mu3Sq = mHiggs**2 / 2
+    lamda33 = mu3Sq / vsq
+    
+    if True:
+        np.random.seed(seed)
 
+    while True:
+        ##Doublet one (lightest)
+        ## CP even
+        mh1 = np.random.uniform(63, 150)
+        ## CP odd 
+        ma1 = mh1 + 10
+        ## Charged  
+        mh1p = mh1 + 100
+        ## Doublet two
+        mh2 = mh1 + np.random.uniform(10, 100)
+        ma2 = mh2 + 10
+        mh2p = mh2 + 100
+        ## Dark self couplings
+        ## Allowing lamda11/22 to be large allows for larger Lam2/3 without getting wrong vacuum
+        ## Also allows for SFOPT even when particles are heavy
+        lamda11 = np.random.uniform(0.1, 1)
+        lamda22 = np.random.uniform(0.1, 1)
+        ## Controls conversions between doublet 1 and 2, PT wise only affects 2 steps
+        ## which I don't expect much of if lamda11/22 are large
+        lamda12 = 0.13
+        lamda12p = 0.14
+        Lamda1 = 0.1
+        ## Vertex factor between doublet and SM doublet
+        Lamda2 = np.random.uniform(-0.7, 0.7)
+        Lamda3 = np.random.uniform(-0.7, 0.7)
+        yield _lagranianParamGen(
+             mh1,ma1, mh1p, mh2, ma2, mh2p, Lamda1, Lamda2, Lamda3, lamda11, lamda22, lamda12, lamda12p
+        )
+
+def scanDim6YOLO(seed = 1):
+    vsq = higgsVEV**2
+    mu3Sq = mHiggs**2 / 2
+    lamda33 = mu3Sq / vsq
+    
+    if True:
+        np.random.seed(seed)
+
+    while True:
+        ##Doublet one (lightest)
+        ## CP even
+        mh1 = np.random.uniform(63, 200)
+        ## CP odd 
+        ma1 = mh1 + np.random.uniform(10, 100)
+        ## Charged  
+        mh1p = ma1 + np.random.uniform(10, 100)
+        ## Doublet two
+        mh2 = mh1 + np.random.uniform(10, 100)
+        ma2 = mh2 + np.random.uniform(10, 100)
+        mh2p = ma1 + np.random.uniform(10, 100)
+        ## Dark self couplings
+        ## Allowing lamda11/22 to be large allows for larger Lam2/3 without getting wrong vacuum
+        ## Also allows for SFOPT even when particles are heavy
+        lamda11 = np.random.uniform(0.1, 1)
+        lamda22 = np.random.uniform(0.1, 1)
+        ## Controls conversions between doublet 1 and 2, PT wise only affects 2 steps
+        ## which I don't expect much of if lamda11/22 are large
+        lamda12 = 0.13
+        lamda12p = 0.14
+        ## Only important to two step PT
+        Lamda1 = 0.1
+        ## Vertex factor between doublet and SM doublet
+        Lamda2 = np.random.uniform(-1, 1)
+        Lamda3 = np.random.uniform(-1, 1)
+        yield _lagranianParamGen(
+             mh1,ma1, mh1p, mh2, ma2, mh2p, Lamda1, Lamda2, Lamda3, lamda11, lamda22, lamda12, lamda12p
+        )
 
 def venusBms(bmType, seed = None):
     bmTypes = {
