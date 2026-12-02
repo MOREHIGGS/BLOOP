@@ -153,47 +153,54 @@ def generateSetupFile(
     """)).render(**locals())
     
 def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
+    ## Consider removing unnecessary buffering for temporal scalars, 
+    ## Only unpack/pack needed symbols if the code gets much faster,
+    ## at time of writing makes no (measurable) difference to performance
     return Environment().from_string(dedent("""\
-        from libc.math cimport log
         cpdef void match(double[::1] params):
         {%- for symbol in allSymbols %}
             cdef double {{ symbol }} = params[{{ loop.index0 }}]
             cdef double {{ symbol }}Buf 
         {%- endfor %}
+        
         {%- for x, y  in HToS %}
         {%- if not x == y %}
             {{x}}Buf = {{y}}
         {%- endif %}
         {%- endfor %}
-        ###############################
+        
         {%- for x, y  in HToS %}
         {%- if not x == y %}
             {{x}} = {{x}}Buf
         {%- endif %}
         {%- endfor %}
-        ###################################
+        
         {%- for x, y  in SRGE %}
         {%- if not x == y %}
             {{x}} = {{ y }}
         {%- endif %}
         {%- endfor %}
-        #############
+        
         {%- for x, y  in SToUS %}
         {%- if not x == y %}
             {{x}}Buf= {{y}}
         {%- endif %}
         {%- endfor %}
-        #########################
+        
         {%- for x, y  in SToUS %}
         {%- if not x == y %}
             {{x}}= {{x}}Buf
         {%- endif %}
         {%- endfor %}
-        ###################################
+        
         {%- for x, y  in USRGE %}
         {%- if not x == y %}
             {{x}}= {{ y }}
         {%- endif %}
+        {%- endfor %}
+        
+        {%- for symbol in allSymbols %}
+            params[{{ loop.index0 }}] = {{ symbol }}
         {%- endfor %}
     """)).render(**locals())
 
@@ -217,6 +224,7 @@ def generateEvaluatePotentialModule(
 
     return Environment().from_string(dedent("""\
         from libc.complex cimport csqrt, clog
+        from libc.math cimport log, sqrt
         cimport cython
 
         from nlopt cimport *
@@ -407,7 +415,6 @@ def generateComputeMassesModule(
         ## DEV note: REMINDER THAT FORTRAN IS TRANPOSE RELATIVE TO C
         from scipy.linalg.cython_lapack cimport dsyevd
         from scipy.linalg.cython_blas cimport dgemm
-        from libc.math cimport sqrt
 
         cdef void computeMasses(double *params):
         {%- for symbol in allSymbols %}
