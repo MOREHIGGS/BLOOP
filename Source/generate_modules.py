@@ -181,6 +181,8 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
         {%- endif %}
         {%- endfor %}
         
+        {%- if SToUS %}
+        
         {%- for x, y  in SToUS %}
         {%- if not x == y %}
             {{x}}Buf= {{y}}
@@ -193,15 +195,19 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
         {%- endif %}
         {%- endfor %}
         
+        
         {%- for x, y  in USRGE %}
         {%- if not x == y %}
             {{x}}= {{ y }}
         {%- endif %}
         {%- endfor %}
         
+        {%- endif %}
+        
         {%- for symbol in allSymbols %}
             params[{{ loop.index0 }}] = {{ symbol }}
         {%- endfor %}
+        
     """)).render(**locals())
 
 def generateEvaluatePotentialModule(
