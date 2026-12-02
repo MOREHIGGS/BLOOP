@@ -165,30 +165,31 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
             {{x}}Buf = {{y}}
         {%- endif %}
         {%- endfor %}
-        
+        ###############################
         {%- for x, y  in HToS %}
         {%- if not x == y %}
             {{x}} = {{x}}Buf
         {%- endif %}
         {%- endfor %}
-        
+        ###################################
         {%- for x, y  in SRGE %}
         {%- if not x == y %}
             {{x}} = {{ y }}
         {%- endif %}
         {%- endfor %}
+        #############
         {%- for x, y  in SToUS %}
         {%- if not x == y %}
             {{x}}Buf= {{y}}
         {%- endif %}
         {%- endfor %}
-        
+        #########################
         {%- for x, y  in SToUS %}
         {%- if not x == y %}
             {{x}}= {{x}}Buf
         {%- endif %}
         {%- endfor %}
-        
+        ###################################
         {%- for x, y  in USRGE %}
         {%- if not x == y %}
             {{x}}= {{ y }}
