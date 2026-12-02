@@ -5,30 +5,30 @@ from unittest import TestCase
 
 from generate_modules import generateModules
 
+def loadMatrices(filePath):
+    with open(filePath, 'r') as file:
+        matrices = file.read()
+
+    return [matrix.strip().split('\n') for matrix in matrices.strip().split('\n---\n')]
+
+def getLinesJSON(filePath):
+    with open(filePath, "r") as fp:
+        return json.load(fp)
+
+def getLines(filePath):
+    with open(filePath, "r") as fp:
+        return fp.read().splitlines()
 
 def pythonise_DRalgo(args):
-    def loadMatrices(filePath):
-        with open(filePath, 'r') as file:
-            matrices = file.read()
-    
-        return [matrix.strip().split('\n') for matrix in matrices.strip().split('\n---\n')]
-
-    def getLinesJSON(filePath):
-        with open(filePath, "r") as fp:
-            return json.load(fp)
-
-    def getLines(filePath):
-        with open(filePath, "r") as fp:
-            return fp.read().splitlines()
-
     allSymbols = getLines(args.allSymbolsFilePath) + ["missing"]
     allSymbols = sorted(
         [replaceGreekSymbols(symbol) for symbol in allSymbols], reverse=True, key=len
     )
+    
     massNames = getLines(args.scalarMassNamesFilePath) 
     for item in splitExpressions(getLines(args.vectorMassesSquaredFilePath)):
         massNames.append(item["identifier"])
-
+    
     expressionDict = {
         "bounded": {
             "expressions": splitExpressionsArray(
@@ -42,25 +42,11 @@ def pythonise_DRalgo(args):
             ),
             "filePath": args.betaFunctions4DFilePath,
         },
-        "hardToSoft": {
-            "expressions": splitExpressionsArray(
-                getLines(args.hardToSoftFilePath), allSymbols
-            ),
-            "filePath": args.hardToSoftFilePath,
-        },
-
         "hardScale": {
             "expressions": replaceSymbolsWithIndices(replaceGreekSymbols(
                 getLines(args.hardScaleFilePath)[0]), allSymbols
             ),
             "filePath": args.hardScaleFilePath,
-        },
-
-        "softScaleRGE": {
-            "expressions": splitExpressionsArray(
-                getLines(args.softScaleRGEFilePath), allSymbols
-            ),
-            "filePath": args.softScaleRGEFilePath,
         },
         
         "allSymbols": {
@@ -75,20 +61,12 @@ def pythonise_DRalgo(args):
     }
     
     if args.softToUltraSoftFilePath:
-        expressionDict |= {
-            "softToUltraSoft": {
-                "expressions": splitExpressionsArray(getLines(args.softToUltraSoftFilePath), allSymbols),
-                "filePath": args.softToUltraSoftFilePath,
-                },
-            "ultraSoftScaleRGE": {
-                "expressions": splitExpressionsArray(getLines(args.ultraSoftScaleRGEFilePath), allSymbols),
-                "filePath": args.ultraSoftScaleRGEFilePath,
-                }
-                }
+        SToUS = splitExpressions2(getLines(args.softToUltraSoftFilePath))
+        USRGE = splitExpressions2(getLines(args.ultraSoftScaleRGEFilePath))
 
     else:
-        expressionDict |= {"softToUltraSoft": "none", 
-                           "ultraSoftRGE": "none"}
+        SToUS = None
+        USRGE = None
     
     with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
         json.dump(expressionDict, fp, indent=4)
@@ -118,6 +96,10 @@ def pythonise_DRalgo(args):
         args.gccFlags,
         [replaceGreekSymbols(name) for name in getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]],
         args,
+        splitExpressions2(getLines(args.hardToSoftFilePath)),
+        splitExpressions2(getLines(args.softScaleRGEFilePath)),
+        SToUS,
+        USRGE,
     ) < 0):
         return -1
 
@@ -146,6 +128,18 @@ def splitExpression(line):
         "identifier": identifier,
         "expression": expression
     }
+
+def splitExpressions2(expressions):
+    return [splitExpression2(expression) for expression in expressions]
+
+
+def splitExpression2(line):
+    line = replaceGreekSymbols(line)
+    identifier, expression = (
+        map(str.strip, line.split("->")) if ("->" in line) else ("missing", line)
+    )
+    
+    return identifier, expression
 
 def replaceGreekSymbols(string):
     def replaceGreekCharacter(match):

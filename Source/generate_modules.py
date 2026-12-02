@@ -27,6 +27,10 @@ def generateModules(
     gccFlags,
     fieldNames,
     args,
+    HToS,
+    SRGE,
+    SToUS,
+    USRGE,
 ):
     
     veffModule = generateVeffModule(
@@ -45,12 +49,21 @@ def generateModules(
         loopOrder,
     )
     
+    matchModule = generateMatchModule(
+        allSymbols,
+        HToS,
+        SRGE,
+        SToUS,
+        USRGE,
+    )
+    
     evaluatePotentialModule = generateEvaluatePotentialModule(
         loopOrder,
         allSymbols, 
         fieldNames,
         veffModule,
         computeMassesModule,
+        matchModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -139,12 +152,25 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
+def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
+    ## NOTE this is the one thing the can return complex
+    return Environment().from_string(dedent("""\
+        cdef void match(double *params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        {%- for x, y  in HToS %}
+            {{x}}= {{y}}
+        {%- endfor %}
+    """)).render(**locals())
+
 def generateEvaluatePotentialModule(
     loopOrder, 
     allSymbols, 
     fieldNames, 
     veffSubModules, 
     computeMassesModule,
+    matchModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -254,6 +280,8 @@ def generateEvaluatePotentialModule(
         {{computeMassesModule}}
 
         {{ veffSubModules }}
+
+        {{ matchModule }}
     """)).render(**locals())
 
 def generateVeffModule(veffExpressions, allSymbols):
