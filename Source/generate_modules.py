@@ -153,20 +153,45 @@ def generateSetupFile(
     """)).render(**locals())
     
 def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
-    ## NOTE this is the one thing the can return complex
     return Environment().from_string(dedent("""\
-        cdef void match(double *params):
+        from libc.math cimport log
+        cpdef void match(double[::1] params):
         {%- for symbol in allSymbols %}
             cdef double {{ symbol }} = params[{{ loop.index0 }}]
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         {%- for x, y  in HToS %}
         {%- if not x == y %}
-            {{x}}Buf= {{y}}
+            {{x}}Buf = {{y}}
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for x, y  in HToS %}
+        {%- if not x == y %}
+            {{x}} = {{x}}Buf
+        {%- endif %}
+        {%- endfor %}
         
         {%- for x, y  in SRGE %}
         {%- if not x == y %}
-            {{x}}= {{y}}
+            {{x}} = {{ y }}
+        {%- endif %}
+        {%- endfor %}
+        {%- for x, y  in SToUS %}
+        {%- if not x == y %}
+            {{x}}Buf= {{y}}
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for x, y  in SToUS %}
+        {%- if not x == y %}
+            {{x}}= {{x}}Buf
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for x, y  in USRGE %}
+        {%- if not x == y %}
+            {{x}}= {{ y }}
         {%- endif %}
         {%- endfor %}
     """)).render(**locals())

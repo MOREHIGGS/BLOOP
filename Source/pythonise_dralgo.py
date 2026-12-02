@@ -68,8 +68,8 @@ def pythonise_DRalgo(args):
         SToUS = None
         USRGE = None
     
-    with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
-        json.dump(expressionDict, fp, indent=4)
+    #with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
+    #    json.dump(expressionDict, fp, indent=4)
         
     scalarPermutationMatrix = (splitExpressions(loadMatrices(args.scalarPermutationMatrixFilePath)[0]) 
         if args.scalarPermutationMatrixFilePath else "none")
