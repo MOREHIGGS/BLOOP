@@ -120,7 +120,7 @@ def pythonise_DRalgo(args):
         for line in getLines(args.V6FilePath):
             veffExpressions.append(pattern.sub(add_4d, replaceGreekSymbols(line))) 
     
-    generateModules(
+    if generateModules(
         veffExpressions,
         args.verbose,
         args.loopOrder,
@@ -135,7 +135,7 @@ def pythonise_DRalgo(args):
         args.gccFlags,
         [replaceGreekSymbols(name) for name in getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]],
         args,
-    ) < 0):
+    ) < 0:
         return -1
 
     return 0
