@@ -19,7 +19,7 @@ def loopBenchmarks(args):
         pythonisedExpressions = json.load(fp)
         
     scanResultsPath = f"{args.resultsDirectory}/ScanResults.json"
-    fieldNames = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"]
+    fieldNames = pythonisedExpressions["fieldSymbols"]
     
     trackVEV = TrackVEV(
         tuple(_drange(

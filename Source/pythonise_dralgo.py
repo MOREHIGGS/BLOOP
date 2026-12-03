@@ -31,12 +31,6 @@ def pythonise_DRalgo(args):
         massNames.append(item["identifier"])
     
     expressionDict = {
-        "bounded": {
-            "expressions": splitExpressionsArray(
-                getLines(args.boundedConditionsFilePath), allSymbols
-            ),
-            "filePath": args.boundedConditionsFilePath,
-        },
         "betaFunctions4D": {
             "expressions": splitExpressionsArray(
                 getLines(args.betaFunctions4DFilePath), allSymbols
@@ -54,10 +48,11 @@ def pythonise_DRalgo(args):
             "allSymbols": allSymbols,
             "fileName": args.allSymbolsFilePath,
         },
-        "lagranianVariables": {
-            "lagranianVariables": getLinesJSON(args.lagranianVariablesFilePath),
-            "fileName": args.lagranianVariablesFilePath 
-        },
+
+        "fieldSymbols": [replaceGreekSymbols(sym) 
+                        for sym in 
+                        getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]
+                      ],
         "massNames": massNames,
     }
     
