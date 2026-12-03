@@ -4,7 +4,7 @@ import sys
 import time
 from collections import defaultdict
 from hashlib import md5
-from math import sqrt, pi
+from math import pi, sqrt
 from textwrap import dedent
 
 import nlopt

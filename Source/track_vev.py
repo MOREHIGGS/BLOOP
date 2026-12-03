@@ -1,11 +1,9 @@
 import importlib
 from cmath import sqrt
-from unittest import TestCase
 
 import numpy as np
 import scipy
 from parsed_expression import ParsedExpression, ParsedExpressionSystem
-from pythonise_dralgo import replaceGreekSymbols
 from utility import printIfVerbose
 
 
