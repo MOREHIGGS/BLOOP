@@ -61,8 +61,8 @@ def pythonise_DRalgo(args):
         "massNames": massNames,
     }
     
-    if args.softToUltraSoftEqsFilePath:
-        softToUltraSoftEqs = splitExpressions(getLines(args.softToUltraSoftEqsFilePath))
+    if args.softToUltraSoftFilePath:
+        softToUltraSoftEqs = splitExpressions(getLines(args.softToUltraSoftFilePath))
         ultraSoftRGEqs = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
 
     else:
@@ -99,8 +99,8 @@ def pythonise_DRalgo(args):
         args,
         splitExpressions(getLines(args.hardToSoftFilePath)),
         splitExpressions(getLines(args.softScaleRGEFilePath)),
-        SToUS,
-        USRGE,
+        softToUltraSoftEqs,
+        ultraSoftRGEqs,
     ) < 0):
         return -1
 
