@@ -27,10 +27,11 @@ def generateModules(
     gccFlags,
     fieldNames,
     args,
-    HToS,
-    SRGE,
-    SToUS,
-    USRGE,
+    HardToSoftEqs,
+    softRGEqs,
+    softToUltraSoftEqs,
+    ultaSoftRGEqs,
+    boundedEqs,
 ):
     
     veffModule = generateVeffModule(
@@ -38,6 +39,10 @@ def generateModules(
         allSymbols
     )
 
+    boundedModule = generateBoundedModule(
+        allSymbols,
+        boundedEqs, 
+    )
     computeMassesModule = generateComputeMassesModule(
         allSymbols,
         scalarMatricesExpression,
@@ -51,10 +56,10 @@ def generateModules(
     
     matchModule = generateMatchModule(
         allSymbols,
-        HToS,
-        SRGE,
-        SToUS,
-        USRGE,
+        HardToSoftEqs,
+        softRGEqs,
+        softToUltraSoftEqs,
+        ultaSoftRGEqs,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
@@ -64,6 +69,7 @@ def generateModules(
         veffModule,
         computeMassesModule,
         matchModule,
+        boundedModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -152,7 +158,21 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
-def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
+def generateBoundedModule(allSymbols, boundedEqs):
+    return Environment().from_string(dedent("""\
+        cdef bool checkBoundedEqs(double *params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+        {%- for expr in boundedEqs %}
+            if not {{expr}}:
+                return False
+        {%- endfor %}
+            return True 
+    """)).render(**locals())
+
+def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs, ultaSoftRGEqs):
     ## Consider removing unnecessary buffering for temporal scalars and 
     ## only unpack/pack needed symbols,
     ## at time of writing makes no (measurable) difference to performance
@@ -163,13 +183,13 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         
-        {%- for expr in HToS %}
+        {%- for expr in HardToSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}}Buf = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- for expr  in HToS %}
+        {%- for expr  in HardToSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.identifier}}Buf
         {%- endif %}
@@ -177,27 +197,27 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
         
         ## As far as I know matched RGE are mu_i = f(lambda_j) so
         ## don't need a buffer
-        {%- for expr  in SRGE %}
+        {%- for expr  in softRGEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- if SToUS %}
+        {%- if softToUltraSoftEqs %}
         
-        {%- for expr in SToUS %}
+        {%- for expr in softToUltraSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}}Buf = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- for expr  in SToUS %}
+        {%- for expr  in softToUltraSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.identifier}}Buf
         {%- endif %}
         {%- endfor %}
         
-        {%- for expr in USRGE %}
+        {%- for expr in ultaSoftRGEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.expression}}
         {%- endif %}
@@ -218,6 +238,7 @@ def generateEvaluatePotentialModule(
     veffSubModules, 
     computeMassesModule,
     matchModule,
+    boundedModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -271,6 +292,9 @@ def generateEvaluatePotentialModule(
         {% for bound in lowerBounds %}
             lowerBounds[{{ loop.index0 }}] = {{ bound }}
         {%- endfor %}
+            
+            if not checkBoundedEqs(&parameters[0]):
+                return "Failed a bounded from below condition."
 
             match(&parameters[0])
     
@@ -332,6 +356,8 @@ def generateEvaluatePotentialModule(
         {{ veffSubModules }}
 
         {{ matchModule }}
+        
+        {{ boundedModule }}
     """)).render(**locals())
 
 def generateVeffModule(veffExpressions, allSymbols):

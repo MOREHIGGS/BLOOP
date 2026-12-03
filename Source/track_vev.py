@@ -49,11 +49,6 @@ class TrackVEV:
                              self.allSymbols,
                          )
         
-        self.bounded = ParsedExpressionSystem(
-                             pythonisedExpressions["bounded"],
-                             self.allSymbols,
-                         )
-
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
     
@@ -124,11 +119,6 @@ class TrackVEV:
             for key, spline in betaSpline4D.items():
                 params[self.allSymbols.index(key)] = spline(hardMatchingScale)
             
-            if not np.all(self.bounded.evaluateUnordered(params)):
-                minimizationResults["failureReason"] = "Failed a bounded from below condition."             
-                return minimizationResults
-
-                
             if not isPerturbative(params, self.pertSymbols, self.allSymbols):
                 minimizationResults["failureReason"] = "A coupling is larger than 4pi"            
                 return minimizationResults
@@ -142,6 +132,7 @@ class TrackVEV:
             )
             
             if isinstance(result, str):
+                print(result)
                 minimizationResults["failureReason"] = result            
                 return minimizationResults
 
