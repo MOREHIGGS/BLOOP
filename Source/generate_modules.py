@@ -27,6 +27,10 @@ def generateModules(
     gccFlags,
     fieldNames,
     args,
+    HToS,
+    SRGE,
+    SToUS,
+    USRGE,
 ):
     
     veffModule = generateVeffModule(
@@ -45,12 +49,21 @@ def generateModules(
         loopOrder,
     )
     
+    matchModule = generateMatchModule(
+        allSymbols,
+        HToS,
+        SRGE,
+        SToUS,
+        USRGE,
+    )
+    
     evaluatePotentialModule = generateEvaluatePotentialModule(
         loopOrder,
         allSymbols, 
         fieldNames,
         veffModule,
         computeMassesModule,
+        matchModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -139,12 +152,72 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
+def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
+    ## Consider removing unnecessary buffering for temporal scalars and 
+    ## only unpack/pack needed symbols,
+    ## at time of writing makes no (measurable) difference to performance
+    return Environment().from_string(dedent("""\
+        cdef void match(double *params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+            cdef double {{ symbol }}Buf 
+        {%- endfor %}
+        
+        {%- for expr in HToS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}}Buf = {{expr.expression}}
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for expr  in HToS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.identifier}}Buf
+        {%- endif %}
+        {%- endfor %}
+        
+        ## As far as I know matched RGE are mu_i = f(lambda_j) so
+        ## don't need a buffer
+        {%- for expr  in SRGE %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.expression}}
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- if SToUS %}
+        
+        {%- for expr in SToUS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}}Buf = {{expr.expression}}
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for expr  in SToUS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.identifier}}Buf
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for expr in USRGE %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.expression}}
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- endif %}
+        
+        {%- for symbol in allSymbols %}
+            params[{{ loop.index0 }}] = {{ symbol }}
+        {%- endfor %}
+        
+    """)).render(**locals())
+
 def generateEvaluatePotentialModule(
     loopOrder, 
     allSymbols, 
     fieldNames, 
     veffSubModules, 
     computeMassesModule,
+    matchModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -158,6 +231,7 @@ def generateEvaluatePotentialModule(
 
     return Environment().from_string(dedent("""\
         from libc.complex cimport csqrt, clog
+        from libc.math cimport log, sqrt
         cimport cython
 
         from nlopt cimport *
@@ -198,6 +272,8 @@ def generateEvaluatePotentialModule(
             lowerBounds[{{ loop.index0 }}] = {{ bound }}
         {%- endfor %}
 
+            match(&parameters[0])
+    
             cdef void* optGlobal = nlopt_create({{ globalAlgorithm }}, {{ numberOfFields }})
             nlopt_set_min_objective(optGlobal, <void*>&evaluatePotential_NLopt, <void*>&parameters[0])
             nlopt_set_lower_bounds(optGlobal, &lowerBounds[0])
@@ -254,6 +330,8 @@ def generateEvaluatePotentialModule(
         {{computeMassesModule}}
 
         {{ veffSubModules }}
+
+        {{ matchModule }}
     """)).render(**locals())
 
 def generateVeffModule(veffExpressions, allSymbols):
@@ -346,7 +424,6 @@ def generateComputeMassesModule(
         ## DEV note: REMINDER THAT FORTRAN IS TRANPOSE RELATIVE TO C
         from scipy.linalg.cython_lapack cimport dsyevd
         from scipy.linalg.cython_blas cimport dgemm
-        from libc.math cimport sqrt
 
         cdef void computeMasses(double *params):
         {%- for symbol in allSymbols %}

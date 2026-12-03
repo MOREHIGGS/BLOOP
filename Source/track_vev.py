@@ -38,33 +38,11 @@ class TrackVEV:
         self.massIndices = [self.allSymbols.index(massName) for massName in pythonisedExpressions["massNames"]]
         self.correctVEVIndex = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"].index(correctVEV) if correctVEV else None
         
-        self.hardToSoft = ParsedExpressionSystem(
-                             pythonisedExpressions["hardToSoft"],
-                             self.allSymbols,
-                         )
         
         self.hardScale = ParsedExpression(
                              pythonisedExpressions["hardScale"]["expressions"],
                              pythonisedExpressions["hardScale"]["filePath"],
                          )
-        
-        self.softScaleRGE = ParsedExpressionSystem(
-                             pythonisedExpressions["softScaleRGE"],
-                             self.allSymbols,
-                         )
-        if pythonisedExpressions["softToUltraSoft"] == "none":
-            self.softToUltraSoft = None
-        else:
-            self.softToUltraSoft = ParsedExpressionSystem(
-                             pythonisedExpressions["softToUltraSoft"],
-                             self.allSymbols,
-                         )
-
-            self.ultraSoftScaleRGE = ParsedExpressionSystem(
-                             pythonisedExpressions["ultraSoftScaleRGE"],
-                             self.allSymbols,
-                         )
-
         
         self.betaFunction4DExpression = ParsedExpressionSystem(
                              pythonisedExpressions["betaFunctions4D"],
@@ -78,7 +56,7 @@ class TrackVEV:
 
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
-
+    
     def trackVEV(self, benchmark):
         minimizationResults = {
             "bmNumber": benchmark["bmNumber"],
@@ -154,12 +132,6 @@ class TrackVEV:
             if not isPerturbative(params, self.pertSymbols, self.allSymbols):
                 minimizationResults["failureReason"] = "A coupling is larger than 4pi"            
                 return minimizationResults
-
-            params = self.hardToSoft.evaluate(params)
-            params = self.softScaleRGE.evaluate(params)
-            if self.softToUltraSoft:
-                params = self.softToUltraSoft.evaluate(params)
-                params = self.ultraSoftScaleRGE.evaluate(params)
             
             ## Round needed because nlopt result sometimes fp out of bounds
             ## See https://github.com/stevengj/nlopt/issues/625
