@@ -174,7 +174,7 @@ def generateBoundedModule(allSymbols, boundedEqs):
         {%- endfor %}
         
         {%- for expr in boundedEqs %}
-            if not {{expr}}:
+            if not ({{expr}}):
                 return False
         {%- endfor %}
             return True 
