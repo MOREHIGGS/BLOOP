@@ -4,7 +4,7 @@ import sys
 import time
 from collections import defaultdict
 from hashlib import md5
-from math import sqrt
+from math import sqrt, pi
 from textwrap import dedent
 
 import nlopt
@@ -32,6 +32,7 @@ def generateModules(
     softToUltraSoftEqs,
     ultaSoftRGEqs,
     boundedEqs,
+    pertSymbols,
 ):
     
     veffModule = generateVeffModule(
@@ -43,6 +44,12 @@ def generateModules(
         allSymbols,
         boundedEqs, 
     )
+
+    pertModule = generatePertModule(
+        allSymbols,
+        pertSymbols,
+    )
+
     computeMassesModule = generateComputeMassesModule(
         allSymbols,
         scalarMatricesExpression,
@@ -70,6 +77,7 @@ def generateModules(
         computeMassesModule,
         matchModule,
         boundedModule,
+        pertModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -172,6 +180,20 @@ def generateBoundedModule(allSymbols, boundedEqs):
             return True 
     """)).render(**locals())
 
+def generatePertModule(allSymbols, pertSymbols):
+    return Environment().from_string(dedent("""\
+        cdef bool checkPert(double *params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+        {%- for sym in pertSymbols %}
+            if {{sym}} > 4*{{pi}}:
+                return False
+        {%- endfor %}
+            return True 
+    """)).render(**locals(), pi=pi)
+
 def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs, ultaSoftRGEqs):
     ## Consider removing unnecessary buffering for temporal scalars and 
     ## only unpack/pack needed symbols,
@@ -239,6 +261,7 @@ def generateEvaluatePotentialModule(
     computeMassesModule,
     matchModule,
     boundedModule,
+    pertModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -296,6 +319,9 @@ def generateEvaluatePotentialModule(
             if not checkBoundedEqs(&parameters[0]):
                 return "Failed a bounded from below condition."
 
+            if not checkPerturbativity(&parameters[0]):
+                return "A coupling is larger than 4pi."
+            
             match(&parameters[0])
     
             cdef void* optGlobal = nlopt_create({{ globalAlgorithm }}, {{ numberOfFields }})
@@ -358,6 +384,9 @@ def generateEvaluatePotentialModule(
         {{ matchModule }}
         
         {{ boundedModule }}
+
+        {{ pertModule }}
+    
     """)).render(**locals())
 
 def generateVeffModule(veffExpressions, allSymbols):

@@ -61,6 +61,8 @@ def pythonise_DRalgo(args):
         "massNames": massNames,
     }
     
+    with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
+        json.dump(expressionDict, fp, indent=4)
     if args.softToUltraSoftFilePath:
         softToUltraSoftEqs = splitExpressions(getLines(args.softToUltraSoftFilePath))
         ultraSoftRGEqs = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
@@ -69,8 +71,6 @@ def pythonise_DRalgo(args):
         softToUltraSoftEqs = None
         ultraSoftRGEqs = None
     
-    with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
-        json.dump(expressionDict, fp, indent=4)
         
     scalarPermutationMatrix = (splitExpressions(loadMatrices(args.scalarPermutationMatrixFilePath)[0]) 
         if args.scalarPermutationMatrixFilePath else "none")
@@ -81,7 +81,11 @@ def pythonise_DRalgo(args):
         [args.veffNNLOFilePath] if args.loopOrder > 1 else [])
         for line in getLines(veff)
         ]
-
+    pertSymbols = {replaceGreekSymbols(symbol) 
+                        for symbolSet in ("fourPointSymbols", "yukawaSymbols", "gaugeSymbols")
+                        for symbol in getLinesJSON(args.lagranianVariablesFilePath)[symbolSet]
+                        }
+    
     if (generateModules(
         veffExpressions,
         args.verbose,
@@ -102,6 +106,7 @@ def pythonise_DRalgo(args):
         softToUltraSoftEqs,
         ultraSoftRGEqs,
         [replaceGreekSymbols(expr) for expr in getLines(args.boundedConditionsFilePath)],
+        pertSymbols,
     ) < 0):
         return -1
 
