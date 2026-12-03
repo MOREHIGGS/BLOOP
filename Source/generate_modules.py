@@ -153,8 +153,8 @@ def generateSetupFile(
     """)).render(**locals())
     
 def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
-    ## Consider removing unnecessary buffering for temporal scalars, 
-    ## Only unpack/pack needed symbols if the code gets much faster,
+    ## Consider removing unnecessary buffering for temporal scalars and 
+    ## only unpack/pack needed symbols,
     ## at time of writing makes no (measurable) difference to performance
     return Environment().from_string(dedent("""\
         cdef void match(double *params):
@@ -163,42 +163,43 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         
-        {%- for x, y  in HToS %}
-        {%- if not x == y %}
-            {{x}}Buf = {{y}}
+        {%- for expr in HToS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}}Buf = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- for x, y  in HToS %}
-        {%- if not x == y %}
-            {{x}} = {{x}}Buf
+        {%- for expr  in HToS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.identifier}}Buf
         {%- endif %}
         {%- endfor %}
         
-        {%- for x, y  in SRGE %}
-        {%- if not x == y %}
-            {{x}} = {{ y }}
+        ## As far as I know matched RGE are mu_i = f(lambda_j) so
+        ## don't need a buffer
+        {%- for expr  in SRGE %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
         {%- if SToUS %}
         
-        {%- for x, y  in SToUS %}
-        {%- if not x == y %}
-            {{x}}Buf= {{y}}
+        {%- for expr in SToUS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}}Buf = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- for x, y  in SToUS %}
-        {%- if not x == y %}
-            {{x}}= {{x}}Buf
+        {%- for expr  in SToUS %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.identifier}}Buf
         {%- endif %}
         {%- endfor %}
         
-        
-        {%- for x, y  in USRGE %}
-        {%- if not x == y %}
-            {{x}}= {{ y }}
+        {%- for expr in USRGE %}
+        {%- if not expr.identifier == expr.expression %}
+            {{expr.identifier}} = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         

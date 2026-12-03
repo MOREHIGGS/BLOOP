@@ -61,8 +61,8 @@ def pythonise_DRalgo(args):
     }
     
     if args.softToUltraSoftFilePath:
-        SToUS = splitExpressions2(getLines(args.softToUltraSoftFilePath))
-        USRGE = splitExpressions2(getLines(args.ultraSoftScaleRGEFilePath))
+        SToUS = splitExpressions(getLines(args.softToUltraSoftFilePath))
+        USRGE = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
 
     else:
         SToUS = None
@@ -96,8 +96,8 @@ def pythonise_DRalgo(args):
         args.gccFlags,
         [replaceGreekSymbols(name) for name in getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]],
         args,
-        splitExpressions2(getLines(args.hardToSoftFilePath)),
-        splitExpressions2(getLines(args.softScaleRGEFilePath)),
+        splitExpressions(getLines(args.hardToSoftFilePath)),
+        splitExpressions(getLines(args.softScaleRGEFilePath)),
         SToUS,
         USRGE,
     ) < 0):
@@ -128,18 +128,6 @@ def splitExpression(line):
         "identifier": identifier,
         "expression": expression
     }
-
-def splitExpressions2(expressions):
-    return [splitExpression2(expression) for expression in expressions]
-
-
-def splitExpression2(line):
-    line = replaceGreekSymbols(line)
-    identifier, expression = (
-        map(str.strip, line.split("->")) if ("->" in line) else ("missing", line)
-    )
-    
-    return identifier, expression
 
 def replaceGreekSymbols(string):
     def replaceGreekCharacter(match):
