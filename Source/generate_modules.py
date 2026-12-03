@@ -45,7 +45,7 @@ def generateModules(
         boundedEqs, 
     )
 
-    pertModule = generatePertModule(
+    pertModule = generatePerturbativityModule(
         allSymbols,
         pertSymbols,
     )
@@ -180,9 +180,9 @@ def generateBoundedModule(allSymbols, boundedEqs):
             return True 
     """)).render(**locals())
 
-def generatePertModule(allSymbols, pertSymbols):
+def generatePerturbativityModule(allSymbols, pertSymbols):
     return Environment().from_string(dedent("""\
-        cdef bool checkPert(double *params):
+        cdef bool checkPerturbativity(double *params):
         {%- for symbol in allSymbols %}
             cdef double {{ symbol }} = params[{{ loop.index0 }}]
         {%- endfor %}
