@@ -157,7 +157,7 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
     ## Only unpack/pack needed symbols if the code gets much faster,
     ## at time of writing makes no (measurable) difference to performance
     return Environment().from_string(dedent("""\
-        cpdef void match(double[::1] params):
+        cdef void match(double *params):
         {%- for symbol in allSymbols %}
             cdef double {{ symbol }} = params[{{ loop.index0 }}]
             cdef double {{ symbol }}Buf 
@@ -271,6 +271,8 @@ def generateEvaluatePotentialModule(
             lowerBounds[{{ loop.index0 }}] = {{ bound }}
         {%- endfor %}
 
+            match(&parameters[0])
+    
             cdef void* optGlobal = nlopt_create({{ globalAlgorithm }}, {{ numberOfFields }})
             nlopt_set_min_objective(optGlobal, <void*>&evaluatePotential_NLopt, <void*>&parameters[0])
             nlopt_set_lower_bounds(optGlobal, &lowerBounds[0])

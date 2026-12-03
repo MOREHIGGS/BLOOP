@@ -56,7 +56,6 @@ class TrackVEV:
 
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
-        self.match = importlib.import_module(f"EvaluatePotential{loopOrder}").match
     
     def trackVEV(self, benchmark):
         minimizationResults = {
@@ -133,8 +132,6 @@ class TrackVEV:
             if not isPerturbative(params, self.pertSymbols, self.allSymbols):
                 minimizationResults["failureReason"] = "A coupling is larger than 4pi"            
                 return minimizationResults
-            
-            self.match(params) 
             
             ## Round needed because nlopt result sometimes fp out of bounds
             ## See https://github.com/stevengj/nlopt/issues/625
