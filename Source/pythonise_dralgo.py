@@ -61,13 +61,13 @@ def pythonise_DRalgo(args):
         "massNames": massNames,
     }
     
-    if args.softToUltraSoftFilePath:
-        SToUS = splitExpressions(getLines(args.softToUltraSoftFilePath))
-        USRGE = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
+    if args.softToUltraSoftEqsFilePath:
+        softToUltraSoftEqs = splitExpressions(getLines(args.softToUltraSoftEqsFilePath))
+        ultraSoftRGEqs = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
 
     else:
-        SToUS = None
-        USRGE = None
+        softToUltraSoftEqs = None
+        ultraSoftRGEqs = None
     
     with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
         json.dump(expressionDict, fp, indent=4)

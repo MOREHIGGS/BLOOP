@@ -27,10 +27,10 @@ def generateModules(
     gccFlags,
     fieldNames,
     args,
-    HToS,
-    SRGE,
-    SToUS,
-    USRGE,
+    HardToSoftEqs,
+    softRGEqs,
+    softToUltraSoftEqs,
+    ultaSoftRGEqs,
 ):
     
     veffModule = generateVeffModule(
@@ -51,10 +51,10 @@ def generateModules(
     
     matchModule = generateMatchModule(
         allSymbols,
-        HToS,
-        SRGE,
-        SToUS,
-        USRGE,
+        HardToSoftEqs,
+        softRGEqs,
+        softToUltraSoftEqs,
+        ultaSoftRGEqs,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
@@ -152,7 +152,7 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
-def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
+def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs, ultaSoftRGEqs):
     ## Consider removing unnecessary buffering for temporal scalars and 
     ## only unpack/pack needed symbols,
     ## at time of writing makes no (measurable) difference to performance
@@ -163,13 +163,13 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         
-        {%- for expr in HToS %}
+        {%- for expr in HardToSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}}Buf = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- for expr  in HToS %}
+        {%- for expr  in HardToSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.identifier}}Buf
         {%- endif %}
@@ -177,27 +177,27 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
         
         ## As far as I know matched RGE are mu_i = f(lambda_j) so
         ## don't need a buffer
-        {%- for expr  in SRGE %}
+        {%- for expr  in softRGEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- if SToUS %}
+        {%- if softToUltraSoftEqs %}
         
-        {%- for expr in SToUS %}
+        {%- for expr in softToUltraSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}}Buf = {{expr.expression}}
         {%- endif %}
         {%- endfor %}
         
-        {%- for expr  in SToUS %}
+        {%- for expr  in softToUltraSoftEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.identifier}}Buf
         {%- endif %}
         {%- endfor %}
         
-        {%- for expr in USRGE %}
+        {%- for expr in ultaSoftRGEqs %}
         {%- if not expr.identifier == expr.expression %}
             {{expr.identifier}} = {{expr.expression}}
         {%- endif %}
