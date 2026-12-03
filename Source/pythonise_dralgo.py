@@ -62,12 +62,12 @@ def pythonise_DRalgo(args):
     }
     
     if args.softToUltraSoftFilePath:
-        SToUS = splitExpressions(getLines(args.softToUltraSoftFilePath))
-        USRGE = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
+        softToUltraSoftEqs = splitExpressions(getLines(args.softToUltraSoftFilePath))
+        ultraSoftRGEqs = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
 
     else:
-        SToUS = None
-        USRGE = None
+        softToUltraSoftEqs = None
+        ultraSoftRGEqs = None
     
     with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
         json.dump(expressionDict, fp, indent=4)
@@ -99,8 +99,8 @@ def pythonise_DRalgo(args):
         args,
         splitExpressions(getLines(args.hardToSoftFilePath)),
         splitExpressions(getLines(args.softScaleRGEFilePath)),
-        SToUS,
-        USRGE,
+        softToUltraSoftEqs,
+        ultraSoftRGEqs,
     ) < 0):
         return -1
 
