@@ -5,6 +5,7 @@ from unittest import TestCase
 
 from generate_modules import generateModules
 
+
 def loadMatrices(filePath):
     with open(filePath, 'r') as file:
         matrices = file.read()
