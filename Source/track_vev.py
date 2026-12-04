@@ -31,10 +31,6 @@ class TrackVEV:
                              pythonisedExpressions["hardScale"]["filePath"],
                          )
         
-        self.betaFunction4DExpression = ParsedExpressionSystem(
-                             pythonisedExpressions["betaFunctions4D"],
-                             self.allSymbols,
-                         )
         
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
@@ -53,11 +49,8 @@ class TrackVEV:
         
         params = np.zeros(len(self.allSymbols), dtype="float64")
         for key, value in benchmark["lagranianParameters"].items():
-            if key == "RGScale":
-                continue
             params[self.allSymbols.index(key)] = value
-            #print(key, value)
-        params[self.allSymbols.index("T")] = -1
+        
         ## Does this make sense if user RGScale > 7.3TMax? Idk why someone might do this though
         muRange = np.linspace(
             benchmark["lagranianParameters"]["RGScale"],
@@ -65,11 +58,6 @@ class TrackVEV:
             len(self.TRange) * 10,
         )
         
-        ## Dev note on solve_ivp numerical instability:
-        ## Any none-zero value in initalConditions will be updated even if not
-        ## included in beta function 
-        ## The number of symbols in all symbols also affects the result
-        ## These differences are at or below the tol of sol_ivp
         def betaFunction(
                 mu, 
                 initialConditions
@@ -82,9 +70,6 @@ class TrackVEV:
             params,
             t_eval=muRange
         )
-        
-        #for i, array in enumerate(solvedBetaFunction.y):
-        #    print(self.allSymbols[i], array[0], array[-1])
         
         if not solvedBetaFunction.success:
             minimizationResults["failureReason"] = solvedBetaFunction.message
