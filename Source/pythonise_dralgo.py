@@ -69,11 +69,14 @@ def pythonise_DRalgo(args):
             splitExpression(replaceGreekSymbols(line))
             for line in getLines(matchExprs)
         ]
-        for matchExprs in [args.hardToSoftFilePath, args.softScaleRGEFilePath] 
-        + (
-            [args.softToUltraSoftFilePath, args.ultraSoftScaleRGEFilePath] 
-            if args.softToUltraSoftFilePath else []
-        )
+        for matchExprs in [
+            args.hardToSoftFilePath, 
+            args.softScaleRGEFilePath,
+            *(
+                [args.softToUltraSoftFilePath, args.ultraSoftScaleRGEFilePath]
+                if args.softToUltraSoftFilePath else []
+            ),
+        ] 
     ]
 
     scalarPermutationMatrix = (splitExpressions(loadMatrices(args.scalarPermutationMatrixFilePath)[0]) 
