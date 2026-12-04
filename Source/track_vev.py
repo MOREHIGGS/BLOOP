@@ -1,19 +1,11 @@
 import importlib
 from cmath import sqrt
-from unittest import TestCase
 
 import numpy as np
 import scipy
 from parsed_expression import ParsedExpression, ParsedExpressionSystem
-from pythonise_dralgo import replaceGreekSymbols
 from utility import printIfVerbose
 
-
-def isPerturbative(params, pertSymbols, allSymbols):
-    for pertSymbol in pertSymbols:
-        if abs(params[allSymbols.index(pertSymbol)]) > 4 * np.pi:
-            return False 
-    return True
 
 class TrackVEV:
     def __init__(self, TRange,
@@ -30,11 +22,6 @@ class TrackVEV:
         
         self.allSymbols = pythonisedExpressions["allSymbols"]["allSymbols"]
         
-        self.pertSymbols = {replaceGreekSymbols(symbol) 
-                            for symbolSet in ("fourPointSymbols", "yukawaSymbols", "gaugeSymbols")
-                            for symbol in pythonisedExpressions["lagranianVariables"]["lagranianVariables"][symbolSet]
-                            }
-
         self.massIndices = [self.allSymbols.index(massName) for massName in pythonisedExpressions["massNames"]]
         self.correctVEVIndex = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"].index(correctVEV) if correctVEV else None
         
@@ -49,11 +36,6 @@ class TrackVEV:
                              self.allSymbols,
                          )
         
-        self.bounded = ParsedExpressionSystem(
-                             pythonisedExpressions["bounded"],
-                             self.allSymbols,
-                         )
-
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
     
@@ -124,15 +106,6 @@ class TrackVEV:
             for key, spline in betaSpline4D.items():
                 params[self.allSymbols.index(key)] = spline(hardMatchingScale)
             
-            if not np.all(self.bounded.evaluateUnordered(params)):
-                minimizationResults["failureReason"] = "Failed a bounded from below condition."             
-                return minimizationResults
-
-                
-            if not isPerturbative(params, self.pertSymbols, self.allSymbols):
-                minimizationResults["failureReason"] = "A coupling is larger than 4pi"            
-                return minimizationResults
-            
             ## Round needed because nlopt result sometimes fp out of bounds
             ## See https://github.com/stevengj/nlopt/issues/625
             
@@ -142,6 +115,7 @@ class TrackVEV:
             )
             
             if isinstance(result, str):
+                print(result)
                 minimizationResults["failureReason"] = result            
                 return minimizationResults
 
@@ -186,20 +160,4 @@ class TrackVEV:
 
         return minimizationResults
 
-class TrackVEVUnitTests(TestCase):
-    def test_isPerturbativeTrue(self):
-        reference = True
-        source = [0.7, -0.8, 0]
-        pertSymbols = {"lam11", "lam12", "lam12p"}
-        allSymbols = ["lam11", "lam12", "lam12p"]
-
-        self.assertEqual(reference, isPerturbative(source, pertSymbols, allSymbols))
-
-    def test_IsPerturbativeFalse(self):
-        reference = False
-        source = [-12.57, 0, 0]
-        pertSymbols = {"lam11", "lam12", "lam12p"}
-        allSymbols = ["lam11", "lam12", "lam12p"]
-
-        self.assertEqual(reference, isPerturbative(source, pertSymbols, allSymbols))
 
