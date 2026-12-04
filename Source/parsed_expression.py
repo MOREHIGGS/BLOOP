@@ -1,8 +1,6 @@
 from math import log, sqrt
 from unittest import TestCase
 
-import numpy as np
-
 
 class ParsedExpression:
     def __init__(self, expression, fileName):
