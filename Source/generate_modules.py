@@ -27,7 +27,7 @@ def generateModules(
     gccFlags,
     fieldNames,
     args, 
-    matchingExpressions,
+    matchingStages,
 ):
     
     veffModule = generateVeffModule(
@@ -48,7 +48,7 @@ def generateModules(
     
     matchModule = generateMatchModule(
         allSymbols,
-        matchingExpressions,
+        matchingStages,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
@@ -146,7 +146,7 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
-def generateMatchModule(allSymbols, matchingExpressions):
+def generateMatchModule(allSymbols, matchingStages):
     return Environment().from_string(dedent("""\
         cdef void match(double *params):
         {%- for symbol in allSymbols %}
@@ -154,23 +154,24 @@ def generateMatchModule(allSymbols, matchingExpressions):
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         
-        {%- for matchingLevel in matchingExpressions %}
+        {%- for matchingEqs in matchingStages %}
+        
         {#  Only the matching equations need buffering, not RGEs
             So we exploit that we match, then apply RGEs to split
-            based on index being odd/even the need to buffer #}
-            
+            based on index being odd/even the need to buffer #}    
         {%- if loop.index0 % 2 == 0 %}
         
-        {%- for expr in matchingLevel %}
-            {{expr.identifier}}Buf = {{expr.expression}}
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}}Buf = {{eq.expression}}
         {%- endfor %}
         
-        {%- for expr in matchingLevel %}
-            {{expr.identifier}} = {{expr.identifier}}Buf 
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}} = {{eq.identifier}}Buf 
         {%- endfor %}
+        
         {%- else %}
-        {%- for expr in matchingLevel %}
-            {{expr.identifier}} = {{expr.expression}}
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}} = {{eq.expression}}
         {%- endfor %}
         
         {%- endif %}
