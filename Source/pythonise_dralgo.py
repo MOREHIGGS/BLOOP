@@ -64,7 +64,7 @@ def pythonise_DRalgo(args):
     with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
         json.dump(expressionDict, fp, indent=4)
         
-    matchingExpressions = [
+    matchingStages = [
         [
             splitExpression(replaceGreekSymbols(line))
             for line in getLines(matchExprs)
@@ -104,7 +104,7 @@ def pythonise_DRalgo(args):
         args.gccFlags,
         [replaceGreekSymbols(name) for name in getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]],
         args,
-        matchingExpressions,
+        matchingStages,
     ) < 0):
         return -1
 
