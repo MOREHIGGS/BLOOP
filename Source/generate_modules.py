@@ -188,7 +188,7 @@ def generatePerturbativityModule(allSymbols, pertSymbols):
             return True 
     """)).render(**locals(), pi=pi)
 
-def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs, ultaSoftRGEqs):
+def generateMatchModule(allSymbols, matchingStages):
     ## Consider removing unnecessary buffering for temporal scalars and 
     ## only unpack/pack needed symbols,
     ## at time of writing makes no (measurable) difference to performance
