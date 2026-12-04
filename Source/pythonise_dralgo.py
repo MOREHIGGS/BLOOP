@@ -106,6 +106,7 @@ def pythonise_DRalgo(args):
         matchingStages,
         [replaceGreekSymbols(expr) for expr in getLines(args.boundedConditionsFilePath)],
         pertSymbols,
+        splitExpressions(getLines(args.betaFunctions4DFilePath)),
     ) < 0):
         return -1
 

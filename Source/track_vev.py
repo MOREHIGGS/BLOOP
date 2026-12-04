@@ -38,6 +38,7 @@ class TrackVEV:
         
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
+        self.betaFunction = importlib.import_module(f"EvaluatePotential{loopOrder}").betaFunction
     
     def trackVEV(self, benchmark):
         minimizationResults = {
@@ -55,14 +56,15 @@ class TrackVEV:
             if key == "RGScale":
                 continue
             params[self.allSymbols.index(key)] = value
-
+            #print(key, value)
+        params[self.allSymbols.index("T")] = -1
         ## Does this make sense if user RGScale > 7.3TMax? Idk why someone might do this though
         muRange = np.linspace(
             benchmark["lagranianParameters"]["RGScale"],
             7.3 * self.TRange[-1],
             len(self.TRange) * 10,
         )
-
+        
         ## Dev note on solve_ivp numerical instability:
         ## Any none-zero value in initalConditions will be updated even if not
         ## included in beta function 
@@ -75,11 +77,14 @@ class TrackVEV:
                 return self.betaFunction4DExpression.evaluate(initialConditions) / mu
                 
         solvedBetaFunction = scipy.integrate.solve_ivp(
-            betaFunction,
+            self.betaFunction,
             (muRange[0], muRange[-1]),
             params,
             t_eval=muRange
         )
+        
+        #for i, array in enumerate(solvedBetaFunction.y):
+        #    print(self.allSymbols[i], array[0], array[-1])
         
         if not solvedBetaFunction.success:
             minimizationResults["failureReason"] = solvedBetaFunction.message

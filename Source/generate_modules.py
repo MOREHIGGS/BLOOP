@@ -30,6 +30,7 @@ def generateModules(
     matchingStages,
     boundedEqs,
     pertSymbols,
+    betaFunctions
 ):
     
     veffModule = generateVeffModule(
@@ -45,6 +46,11 @@ def generateModules(
     pertModule = generatePerturbativityModule(
         allSymbols,
         pertSymbols,
+    )
+
+    betaFunctionModule = generateBetaFunctionModule(
+        allSymbols, 
+        betaFunctions
     )
 
     computeMassesModule = generateComputeMassesModule(
@@ -72,6 +78,7 @@ def generateModules(
         matchModule,
         boundedModule,
         pertModule,
+        betaFunctionModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -236,6 +243,7 @@ def generateEvaluatePotentialModule(
     matchModule,
     boundedModule,
     pertModule,
+    betaFunctionModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -360,9 +368,36 @@ def generateEvaluatePotentialModule(
         {{ boundedModule }}
 
         {{ pertModule }}
+        
+        {{ betaFunctionModule }}
     
     """)).render(**locals())
 
+def generateBetaFunctionModule(allSymbols, betaFunctions):
+    betaFunctionSymbols = {eq["identifier"] for eq in betaFunctions}
+    return Environment().from_string(dedent("""\
+        cpdef object betaFunction(double RGScale, double [::1] params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+            cdef double {{symbol}}Buf 
+        {%- endfor %}
+        
+        {%- for eq in betaFunctions %}
+            {{eq.identifier}}Buf = {{eq.expression}}
+        {%- endfor %}
+            
+            cdef double RGScaleInv = 1.0/RGScale
+            cdef double paramsBuf[{{allSymbols|length}}]
+        
+        {%- for symbol in allSymbols %}
+        {%- if symbol in betaFunctionSymbols %}
+            paramsBuf[{{ loop.index0 }}] = RGScaleInv* {{symbol}}Buf
+        {%- else %}
+            paramsBuf[{{ loop.index0 }}] = 0 
+        {%- endif %}
+        {%- endfor %}
+            return paramsBuf 
+    """)).render(**locals())
 def generateVeffModule(veffExpressions, allSymbols):
     ## NOTE this is the one thing the can return complex
     veffExprs, subExprAssignment = commonSubExprElimination(veffExpressions)
