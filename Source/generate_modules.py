@@ -26,11 +26,8 @@ def generateModules(
     vectorShorthands,
     gccFlags,
     fieldNames,
-    args,
-    HardToSoftEqs,
-    softRGEqs,
-    softToUltraSoftEqs,
-    ultaSoftRGEqs,
+    args, 
+    matchingStages,
     boundedEqs,
     pertSymbols,
 ):
@@ -63,10 +60,7 @@ def generateModules(
     
     matchModule = generateMatchModule(
         allSymbols,
-        HardToSoftEqs,
-        softRGEqs,
-        softToUltraSoftEqs,
-        ultaSoftRGEqs,
+        matchingStages,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
@@ -194,7 +188,7 @@ def generatePerturbativityModule(allSymbols, pertSymbols):
             return True 
     """)).render(**locals(), pi=pi)
 
-def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs, ultaSoftRGEqs):
+def generateMatchModule(allSymbols, matchingStages):
     ## Consider removing unnecessary buffering for temporal scalars and 
     ## only unpack/pack needed symbols,
     ## at time of writing makes no (measurable) difference to performance
@@ -205,52 +199,32 @@ def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         
-        {%- for expr in HardToSoftEqs %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}}Buf = {{expr.expression}}
-        {%- endif %}
+        {%- for matchingEqs in matchingStages %}
+        
+        {#  Only the matching equations need buffering, not RGEs
+            So we exploit that we match, then apply RGEs to split
+            based on index being odd/even the need to buffer #}    
+        {%- if loop.index0 % 2 == 0 %}
+        
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}}Buf = {{eq.expression}}
         {%- endfor %}
         
-        {%- for expr  in HardToSoftEqs %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.identifier}}Buf
-        {%- endif %}
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}} = {{eq.identifier}}Buf 
         {%- endfor %}
         
-        ## As far as I know matched RGE are mu_i = f(lambda_j) so
-        ## don't need a buffer
-        {%- for expr  in softRGEqs %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.expression}}
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- if softToUltraSoftEqs %}
-        
-        {%- for expr in softToUltraSoftEqs %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}}Buf = {{expr.expression}}
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- for expr  in softToUltraSoftEqs %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.identifier}}Buf
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- for expr in ultaSoftRGEqs %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.expression}}
-        {%- endif %}
+        {%- else %}
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}} = {{eq.expression}}
         {%- endfor %}
         
         {%- endif %}
+        {%- endfor %}
         
         {%- for symbol in allSymbols %}
             params[{{ loop.index0 }}] = {{ symbol }}
         {%- endfor %}
-        
     """)).render(**locals())
 
 def generateEvaluatePotentialModule(

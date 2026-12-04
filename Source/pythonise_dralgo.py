@@ -58,15 +58,22 @@ def pythonise_DRalgo(args):
     
     with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
         json.dump(expressionDict, fp, indent=4)
-    if args.softToUltraSoftFilePath:
-        softToUltraSoftEqs = splitExpressions(getLines(args.softToUltraSoftFilePath))
-        ultraSoftRGEqs = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
 
-    else:
-        softToUltraSoftEqs = None
-        ultraSoftRGEqs = None
-    
-        
+    matchingStages = [
+        [
+            splitExpression(replaceGreekSymbols(line))
+            for line in getLines(matchExprs)
+        ]
+        for matchExprs in [
+            args.hardToSoftFilePath, 
+            args.softScaleRGEFilePath,
+            *(
+                [args.softToUltraSoftFilePath, args.ultraSoftScaleRGEFilePath]
+                if args.softToUltraSoftFilePath else []
+            ),
+        ] 
+    ]
+
     scalarPermutationMatrix = (splitExpressions(loadMatrices(args.scalarPermutationMatrixFilePath)[0]) 
         if args.scalarPermutationMatrixFilePath else "none")
     
@@ -96,10 +103,7 @@ def pythonise_DRalgo(args):
         args.gccFlags,
         [replaceGreekSymbols(name) for name in getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]],
         args,
-        splitExpressions(getLines(args.hardToSoftFilePath)),
-        splitExpressions(getLines(args.softScaleRGEFilePath)),
-        softToUltraSoftEqs,
-        ultraSoftRGEqs,
+        matchingStages,
         [replaceGreekSymbols(expr) for expr in getLines(args.boundedConditionsFilePath)],
         pertSymbols,
     ) < 0):
