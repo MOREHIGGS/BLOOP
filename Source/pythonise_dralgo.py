@@ -61,17 +61,21 @@ def pythonise_DRalgo(args):
         "massNames": massNames,
     }
     
-    if args.softToUltraSoftFilePath:
-        SToUS = splitExpressions(getLines(args.softToUltraSoftFilePath))
-        USRGE = splitExpressions(getLines(args.ultraSoftScaleRGEFilePath))
-
-    else:
-        SToUS = None
-        USRGE = None
-    
     with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
         json.dump(expressionDict, fp, indent=4)
         
+    matchingExpressions = [
+        [
+            splitExpression(replaceGreekSymbols(line))
+            for line in getLines(matchExprs)
+        ]
+        for matchExprs in [args.hardToSoftFilePath, args.softScaleRGEFilePath] 
+        + (
+            [args.softToUltraSoftFilePath, args.ultraSoftScaleRGEFilePath] 
+            if args.softToUltraSoftFilePath else []
+        )
+    ]
+
     scalarPermutationMatrix = (splitExpressions(loadMatrices(args.scalarPermutationMatrixFilePath)[0]) 
         if args.scalarPermutationMatrixFilePath else "none")
     
@@ -97,10 +101,7 @@ def pythonise_DRalgo(args):
         args.gccFlags,
         [replaceGreekSymbols(name) for name in getLinesJSON(args.lagranianVariablesFilePath)["fieldSymbols"]],
         args,
-        splitExpressions(getLines(args.hardToSoftFilePath)),
-        splitExpressions(getLines(args.softScaleRGEFilePath)),
-        SToUS,
-        USRGE,
+        matchingExpressions,
     ) < 0):
         return -1
 

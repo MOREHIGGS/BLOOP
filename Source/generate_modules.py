@@ -26,11 +26,8 @@ def generateModules(
     vectorShorthands,
     gccFlags,
     fieldNames,
-    args,
-    HToS,
-    SRGE,
-    SToUS,
-    USRGE,
+    args, 
+    matchingExpressions,
 ):
     
     veffModule = generateVeffModule(
@@ -51,10 +48,7 @@ def generateModules(
     
     matchModule = generateMatchModule(
         allSymbols,
-        HToS,
-        SRGE,
-        SToUS,
-        USRGE,
+        matchingExpressions,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
@@ -152,10 +146,7 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
-def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
-    ## Consider removing unnecessary buffering for temporal scalars and 
-    ## only unpack/pack needed symbols,
-    ## at time of writing makes no (measurable) difference to performance
+def generateMatchModule(allSymbols, matchingExpressions):
     return Environment().from_string(dedent("""\
         cdef void match(double *params):
         {%- for symbol in allSymbols %}
@@ -163,52 +154,27 @@ def generateMatchModule(allSymbols, HToS, SRGE, SToUS, USRGE):
             cdef double {{ symbol }}Buf 
         {%- endfor %}
         
-        {%- for expr in HToS %}
-        {%- if not expr.identifier == expr.expression %}
+        {%- for matchingLevel in matchingExpressions %}
+        {%- if loop.index0 % 2 == 0 %}
+        
+        {%- for expr in matchingLevel %}
             {{expr.identifier}}Buf = {{expr.expression}}
-        {%- endif %}
         {%- endfor %}
         
-        {%- for expr  in HToS %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.identifier}}Buf
-        {%- endif %}
+        {%- for expr in matchingLevel %}
+            {{expr.identifier}} = {{expr.identifier}}Buf 
         {%- endfor %}
-        
-        ## As far as I know matched RGE are mu_i = f(lambda_j) so
-        ## don't need a buffer
-        {%- for expr  in SRGE %}
-        {%- if not expr.identifier == expr.expression %}
+        {%- else %}
+        {%- for expr in matchingLevel %}
             {{expr.identifier}} = {{expr.expression}}
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- if SToUS %}
-        
-        {%- for expr in SToUS %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}}Buf = {{expr.expression}}
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- for expr  in SToUS %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.identifier}}Buf
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- for expr in USRGE %}
-        {%- if not expr.identifier == expr.expression %}
-            {{expr.identifier}} = {{expr.expression}}
-        {%- endif %}
         {%- endfor %}
         
         {%- endif %}
+        {%- endfor %}
         
         {%- for symbol in allSymbols %}
             params[{{ loop.index0 }}] = {{ symbol }}
         {%- endfor %}
-        
     """)).render(**locals())
 
 def generateEvaluatePotentialModule(
