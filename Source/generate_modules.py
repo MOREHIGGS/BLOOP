@@ -4,7 +4,7 @@ import sys
 import time
 from collections import defaultdict
 from hashlib import md5
-from math import sqrt
+from math import pi, sqrt
 from textwrap import dedent
 
 import nlopt
@@ -31,11 +31,23 @@ def generateModules(
     softRGEqs,
     softToUltraSoftEqs,
     ultaSoftRGEqs,
+    boundedEqs,
+    pertSymbols,
 ):
     
     veffModule = generateVeffModule(
         veffExpressions, 
         allSymbols
+    )
+
+    boundedModule = generateBoundedModule(
+        allSymbols,
+        boundedEqs, 
+    )
+
+    pertModule = generatePerturbativityModule(
+        allSymbols,
+        pertSymbols,
     )
 
     computeMassesModule = generateComputeMassesModule(
@@ -64,6 +76,8 @@ def generateModules(
         veffModule,
         computeMassesModule,
         matchModule,
+        boundedModule,
+        pertModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -152,6 +166,34 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
+def generateBoundedModule(allSymbols, boundedEqs):
+    return Environment().from_string(dedent("""\
+        cdef bool checkBoundedEqs(double *params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+        {%- for expr in boundedEqs %}
+            if not ({{expr}}):
+                return False
+        {%- endfor %}
+            return True 
+    """)).render(**locals())
+
+def generatePerturbativityModule(allSymbols, pertSymbols):
+    return Environment().from_string(dedent("""\
+        cdef bool checkPerturbativity(double *params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+        {%- for sym in pertSymbols %}
+            if {{sym}} > 4*{{pi}}:
+                return False
+        {%- endfor %}
+            return True 
+    """)).render(**locals(), pi=pi)
+
 def generateMatchModule(allSymbols, HardToSoftEqs, softRGEqs, softToUltraSoftEqs, ultaSoftRGEqs):
     ## Consider removing unnecessary buffering for temporal scalars and 
     ## only unpack/pack needed symbols,
@@ -218,6 +260,8 @@ def generateEvaluatePotentialModule(
     veffSubModules, 
     computeMassesModule,
     matchModule,
+    boundedModule,
+    pertModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -271,7 +315,13 @@ def generateEvaluatePotentialModule(
         {% for bound in lowerBounds %}
             lowerBounds[{{ loop.index0 }}] = {{ bound }}
         {%- endfor %}
+            
+            if not checkBoundedEqs(&parameters[0]):
+                return "Failed a bounded from below condition."
 
+            if not checkPerturbativity(&parameters[0]):
+                return "A coupling is larger than 4pi."
+            
             match(&parameters[0])
     
             cdef void* optGlobal = nlopt_create({{ globalAlgorithm }}, {{ numberOfFields }})
@@ -332,6 +382,11 @@ def generateEvaluatePotentialModule(
         {{ veffSubModules }}
 
         {{ matchModule }}
+        
+        {{ boundedModule }}
+
+        {{ pertModule }}
+    
     """)).render(**locals())
 
 def generateVeffModule(veffExpressions, allSymbols):
