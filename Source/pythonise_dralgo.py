@@ -31,12 +31,6 @@ def pythonise_DRalgo(args):
         massNames.append(item["identifier"])
     
     expressionDict = {
-        "betaFunctions4D": {
-            "expressions": splitExpressionsArray(
-                getLines(args.betaFunctions4DFilePath), allSymbols
-            ),
-            "filePath": args.betaFunctions4DFilePath,
-        },
         "hardScale": {
             "expressions": replaceSymbolsWithIndices(replaceGreekSymbols(
                 getLines(args.hardScaleFilePath)[0]), allSymbols
@@ -83,6 +77,7 @@ def pythonise_DRalgo(args):
         [args.veffNNLOFilePath] if args.loopOrder > 1 else [])
         for line in getLines(veff)
         ]
+    
     pertSymbols = {replaceGreekSymbols(symbol) 
                         for symbolSet in ("fourPointSymbols", "yukawaSymbols", "gaugeSymbols")
                         for symbol in getLinesJSON(args.lagranianVariablesFilePath)[symbolSet]
@@ -111,14 +106,6 @@ def pythonise_DRalgo(args):
         return -1
 
     return 0
-
-
-def splitExpressionsArray(expressions, allSymbols):
-    pythonisedExpressions = splitExpressions(expressions)
-    for expression in pythonisedExpressions:
-        expression["expression"]= replaceSymbolsWithIndices(expression["expression"], 
-                                                            allSymbols)
-    return pythonisedExpressions
 
 
 def splitExpressions(expressions):
