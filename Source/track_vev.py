@@ -3,7 +3,7 @@ from cmath import sqrt
 
 import numpy as np
 import scipy
-from parsed_expression import ParsedExpression, ParsedExpressionSystem
+from parsed_expression import ParsedExpression
 from utility import printIfVerbose
 
 
@@ -49,6 +49,9 @@ class TrackVEV:
         
         params = np.zeros(len(self.allSymbols), dtype="float64")
         for key, value in benchmark["lagranianParameters"].items():
+            ##TODO work out what RGScale becomes this line shouldn't be needed
+            if key == "RGScale":
+                continue
             params[self.allSymbols.index(key)] = value
         
         ## Does this make sense if user RGScale > 7.3TMax? Idk why someone might do this though
@@ -90,11 +93,10 @@ class TrackVEV:
         for Tidx, T in enumerate(self.TRange):
             printIfVerbose(f"Start of temp = {T} loop", self.verbose)
             
-            params = np.zeros(len(self.allSymbols), dtype="float64")
             params[self.allSymbols.index("T")] = T
-            hardMatchingScale = self.hardScale.evaluate(params)
+            
             for key, spline in betaSpline4D.items():
-                params[self.allSymbols.index(key)] = spline(hardMatchingScale)
+                params[self.allSymbols.index(key)] = spline(self.hardScale.evaluate(params))
             
             ## Round needed because nlopt result sometimes fp out of bounds
             ## See https://github.com/stevengj/nlopt/issues/625
