@@ -155,6 +155,10 @@ def generateMatchModule(allSymbols, matchingExpressions):
         {%- endfor %}
         
         {%- for matchingLevel in matchingExpressions %}
+        {#  Only the matching equations need buffering, not RGEs
+            So we exploit that we match, then apply RGEs to split
+            based on index being odd/even the need to buffer #}
+            
         {%- if loop.index0 % 2 == 0 %}
         
         {%- for expr in matchingLevel %}
