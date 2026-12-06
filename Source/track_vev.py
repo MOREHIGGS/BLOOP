@@ -3,7 +3,6 @@ from cmath import sqrt
 
 import numpy as np
 import scipy
-from parsed_expression import ParsedExpression
 from utility import printIfVerbose
 
 
@@ -24,12 +23,6 @@ class TrackVEV:
         
         self.massIndices = [self.allSymbols.index(massName) for massName in pythonisedExpressions["massNames"]]
         self.correctVEVIndex = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"].index(correctVEV) if correctVEV else None
-        
-        
-        self.hardScale = ParsedExpression(
-                             pythonisedExpressions["hardScale"]["expressions"],
-                             pythonisedExpressions["hardScale"]["filePath"],
-                         )
         
         
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python

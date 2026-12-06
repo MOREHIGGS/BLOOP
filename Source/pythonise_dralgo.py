@@ -31,13 +31,6 @@ def pythonise_DRalgo(args):
         massNames.append(item["identifier"])
     
     expressionDict = {
-        "hardScale": {
-            "expressions": replaceSymbolsWithIndices(replaceGreekSymbols(
-                getLines(args.hardScaleFilePath)[0]), allSymbols
-            ),
-            "filePath": args.hardScaleFilePath,
-        },
-        
         "allSymbols": {
             "allSymbols": allSymbols,
             "fileName": args.allSymbolsFilePath,
@@ -136,11 +129,6 @@ def replaceGreekSymbols(string):
     
     return  re.sub(r'[\u0391-\u03A9\u03B1-\u03C9]', replaceGreekCharacter, string)
 
-def replaceSymbolsWithIndices(expression, symbols):
-    for idx, symbol in enumerate(symbols):
-        expression = expression.replace(symbol, f"params[{idx}]")
-    return expression
-
 
 class PythoniseMathematicaUnitTests(TestCase):
     def test_replaceGreekSymbols(self):
@@ -151,8 +139,3 @@ class PythoniseMathematicaUnitTests(TestCase):
             reference, [replaceGreekSymbols(sourceString) for sourceString in source]
         )
 
-    def test_subStringArray(self):
-        reference = "params[1]*params[0]"
-        source = "u*mu"
-        allSymbols = sorted(["u", "mu"], key=len, reverse =True)
-        self.assertEqual(reference, replaceSymbolsWithIndices(source, allSymbols))
