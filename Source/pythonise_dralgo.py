@@ -102,6 +102,7 @@ def pythonise_DRalgo(args):
         [replaceGreekSymbols(expr) for expr in getLines(args.boundedConditionsFilePath)],
         pertSymbols,
         splitExpressions(getLines(args.betaFunctions4DFilePath)),
+        replaceGreekSymbols(getLines(args.hardScaleFilePath)[0])
     ) < 0):
         return -1
 

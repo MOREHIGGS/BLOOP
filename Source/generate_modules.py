@@ -30,7 +30,8 @@ def generateModules(
     matchingStages,
     boundedEqs,
     pertSymbols,
-    betaFunctions
+    betaFunctions,
+    hardScaleEq,
 ):
     
     veffModule = generateVeffModule(
@@ -42,7 +43,6 @@ def generateModules(
         allSymbols,
         boundedEqs, 
     )
-
     pertModule = generatePerturbativityModule(
         allSymbols,
         pertSymbols,
@@ -79,6 +79,7 @@ def generateModules(
         boundedModule,
         pertModule,
         betaFunctionModule,
+        hardScaleEq,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -244,6 +245,7 @@ def generateEvaluatePotentialModule(
     boundedModule,
     pertModule,
     betaFunctionModule,
+    hardScaleEq,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -251,6 +253,7 @@ def generateEvaluatePotentialModule(
     lowerBounds,
     upperBounds,
 ):
+
     globalAlgorithm = nlopt.GN_DIRECT_NOSCAL
     localAlgorithm = nlopt.LN_BOBYQA
     numberOfFields = len(fieldNames) 
@@ -371,6 +374,13 @@ def generateEvaluatePotentialModule(
         
         {{ betaFunctionModule }}
     
+        cpdef double hardScale(double [::1] params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+            return {{ hardScaleEq }}
+
     """)).render(**locals())
 
 def generateBetaFunctionModule(allSymbols, betaFunctions):
@@ -398,6 +408,8 @@ def generateBetaFunctionModule(allSymbols, betaFunctions):
         {%- endfor %}
             return paramsBuf 
     """)).render(**locals())
+
+
 def generateVeffModule(veffExpressions, allSymbols):
     ## NOTE this is the one thing the can return complex
     veffExprs, subExprAssignment = commonSubExprElimination(veffExpressions)
