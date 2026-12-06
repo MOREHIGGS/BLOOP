@@ -3,7 +3,6 @@ from cmath import sqrt
 
 import numpy as np
 import scipy
-from parsed_expression import ParsedExpression
 from utility import printIfVerbose
 
 
@@ -26,15 +25,10 @@ class TrackVEV:
         self.correctVEVIndex = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"].index(correctVEV) if correctVEV else None
         
         
-        self.hardScale = ParsedExpression(
-                             pythonisedExpressions["hardScale"]["expressions"],
-                             pythonisedExpressions["hardScale"]["filePath"],
-                         )
-        
-        
         self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
         self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
         self.betaFunction = importlib.import_module(f"EvaluatePotential{loopOrder}").betaFunction
+        self.hardScale = importlib.import_module(f"EvaluatePotential{loopOrder}").hardScale
     
     def trackVEV(self, benchmark):
         minimizationResults = {
@@ -96,7 +90,7 @@ class TrackVEV:
             params[self.allSymbols.index("T")] = T
             
             for key, spline in betaSpline4D.items():
-                params[self.allSymbols.index(key)] = spline(self.hardScale.evaluate(params))
+                params[self.allSymbols.index(key)] = spline(self.hardScale(params))
             
             ## Round needed because nlopt result sometimes fp out of bounds
             ## See https://github.com/stevengj/nlopt/issues/625
@@ -107,7 +101,6 @@ class TrackVEV:
             )
             
             if isinstance(result, str):
-                print(result)
                 minimizationResults["failureReason"] = result            
                 return minimizationResults
 
