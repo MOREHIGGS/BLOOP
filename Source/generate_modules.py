@@ -74,6 +74,11 @@ def generateModules(
         matchingStages,
     )
     
+    matchModule = generateHardScaleModule(
+        allSymbols,
+        hardScaleEq,
+    )
+    
     evaluatePotentialModule = generateEvaluatePotentialModule(
         loopOrder,
         allSymbols, 
@@ -258,7 +263,6 @@ def generateEvaluatePotentialModule(
     lowerBounds,
     upperBounds,
 ):
-
     globalAlgorithm = nlopt.GN_DIRECT_NOSCAL
     localAlgorithm = nlopt.LN_BOBYQA
     numberOfFields = len(fieldNames) 
@@ -380,7 +384,6 @@ def generateEvaluatePotentialModule(
         {{ betaFunctionModule }}
     
         {{ hardScaleModule }}
-
     """)).render(**locals())
 
 def generateBetaFunctionModule(allSymbols, betaFunctions):
