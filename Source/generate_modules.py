@@ -43,6 +43,7 @@ def generateModules(
         allSymbols,
         boundedEqs, 
     )
+    
     pertModule = generatePerturbativityModule(
         allSymbols,
         pertSymbols,
@@ -53,6 +54,10 @@ def generateModules(
         betaFunctions
     )
 
+    hardScaleModule = generateHardScaleModule(
+        allSymbols, 
+        hardScaleEq
+    )
     computeMassesModule = generateComputeMassesModule(
         allSymbols,
         scalarMatricesExpression,
@@ -79,7 +84,7 @@ def generateModules(
         boundedModule,
         pertModule,
         betaFunctionModule,
-        hardScaleEq,
+        hardScaleModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -245,7 +250,7 @@ def generateEvaluatePotentialModule(
     boundedModule,
     pertModule,
     betaFunctionModule,
-    hardScaleEq,
+    hardScaleModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -374,12 +379,7 @@ def generateEvaluatePotentialModule(
         
         {{ betaFunctionModule }}
     
-        cpdef double hardScale(double [::1] params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
-        
-            return {{ hardScaleEq }}
+        {{ hardScaleModule }}
 
     """)).render(**locals())
 
@@ -427,6 +427,17 @@ def generateVeffModule(veffExpressions, allSymbols):
             v+= {{expr}}
         {%- endfor %}
             return  v
+    """)).render(**locals())
+
+
+def generateHardScaleModule(allSymbols, hardScaleEq):
+    return Environment().from_string(dedent("""\
+        cpdef double hardScale(double [::1] params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+            return {{ hardScaleEq }}
     """)).render(**locals())
 
 def commonSubExprElimination(veffExpressions):
