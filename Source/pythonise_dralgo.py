@@ -43,8 +43,8 @@ def pythonise_DRalgo(args):
         "massNames": massNames,
     }
     
-    with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
-        json.dump(expressionDict, fp, indent=4)
+    with open(f"{args.buildDirectoryFilePath}/symbolDict.json", "w") as fp:
+        json.dump(symbolDict, fp, indent=4)
 
     matchingStages = [
         [
