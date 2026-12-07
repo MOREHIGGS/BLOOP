@@ -30,7 +30,7 @@ def pythonise_DRalgo(args):
     for item in splitExpressions(getLines(args.vectorMassesSquaredFilePath)):
         massNames.append(item["identifier"])
     
-    expressionDict = {
+    symbolDict = {
         "allSymbols": {
             "allSymbols": allSymbols,
             "fileName": args.allSymbolsFilePath,
