@@ -3,7 +3,6 @@ from cmath import sqrt
 
 import numpy as np
 import scipy
-from parsed_expression import ParsedExpression, ParsedExpressionSystem
 from utility import printIfVerbose
 
 
@@ -26,18 +25,10 @@ class TrackVEV:
         self.correctVEVIndex = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"].index(correctVEV) if correctVEV else None
         
         
-        self.hardScale = ParsedExpression(
-                             pythonisedExpressions["hardScale"]["expressions"],
-                             pythonisedExpressions["hardScale"]["filePath"],
-                         )
-        
-        self.betaFunction4DExpression = ParsedExpressionSystem(
-                             pythonisedExpressions["betaFunctions4D"],
-                             self.allSymbols,
-                         )
-        
-        self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
-        self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
+        self.evaluatePotential = importlib.import_module(f"TrackVEVModules{loopOrder}").evaluatePotential_Python
+        self.findGlobalMinimumCython = importlib.import_module(f"TrackVEVModules{loopOrder}").findGlobalMinimum
+        self.betaFunction = importlib.import_module(f"TrackVEVModules{loopOrder}").betaFunction
+        self.hardScale = importlib.import_module(f"TrackVEVModules{loopOrder}").hardScale
     
     def trackVEV(self, benchmark):
         minimizationResults = {
@@ -52,22 +43,18 @@ class TrackVEV:
         
         params = np.zeros(len(self.allSymbols), dtype="float64")
         for key, value in benchmark["lagranianParameters"].items():
+            ##TODO work out what RGScale becomes this line shouldn't be needed
             if key == "RGScale":
                 continue
             params[self.allSymbols.index(key)] = value
-
+ 
         ## Does this make sense if user RGScale > 7.3TMax? Idk why someone might do this though
         muRange = np.linspace(
             benchmark["lagranianParameters"]["RGScale"],
             7.3 * self.TRange[-1],
             len(self.TRange) * 10,
         )
-
-        ## Dev note on solve_ivp numerical instability:
-        ## Any none-zero value in initalConditions will be updated even if not
-        ## included in beta function 
-        ## The number of symbols in all symbols also affects the result
-        ## These differences are at or below the tol of sol_ivp
+        
         def betaFunction(
                 mu, 
                 initialConditions
@@ -75,7 +62,7 @@ class TrackVEV:
                 return self.betaFunction4DExpression.evaluate(initialConditions) / mu
                 
         solvedBetaFunction = scipy.integrate.solve_ivp(
-            betaFunction,
+            self.betaFunction,
             (muRange[0], muRange[-1]),
             params,
             t_eval=muRange
@@ -100,11 +87,10 @@ class TrackVEV:
         for Tidx, T in enumerate(self.TRange):
             printIfVerbose(f"Start of temp = {T} loop", self.verbose)
             
-            params = np.zeros(len(self.allSymbols), dtype="float64")
             params[self.allSymbols.index("T")] = T
-            hardMatchingScale = self.hardScale.evaluate(params)
+            
             for key, spline in betaSpline4D.items():
-                params[self.allSymbols.index(key)] = spline(hardMatchingScale)
+                params[self.allSymbols.index(key)] = spline(self.hardScale(params))
             
             ## Round needed because nlopt result sometimes fp out of bounds
             ## See https://github.com/stevengj/nlopt/issues/625
@@ -115,7 +101,6 @@ class TrackVEV:
             )
             
             if isinstance(result, str):
-                print(result)
                 minimizationResults["failureReason"] = result            
                 return minimizationResults
 

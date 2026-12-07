@@ -30,20 +30,7 @@ def pythonise_DRalgo(args):
     for item in splitExpressions(getLines(args.vectorMassesSquaredFilePath)):
         massNames.append(item["identifier"])
     
-    expressionDict = {
-        "betaFunctions4D": {
-            "expressions": splitExpressionsArray(
-                getLines(args.betaFunctions4DFilePath), allSymbols
-            ),
-            "filePath": args.betaFunctions4DFilePath,
-        },
-        "hardScale": {
-            "expressions": replaceSymbolsWithIndices(replaceGreekSymbols(
-                getLines(args.hardScaleFilePath)[0]), allSymbols
-            ),
-            "filePath": args.hardScaleFilePath,
-        },
-        
+    symbolDict = {
         "allSymbols": {
             "allSymbols": allSymbols,
             "fileName": args.allSymbolsFilePath,
@@ -56,8 +43,8 @@ def pythonise_DRalgo(args):
         "massNames": massNames,
     }
     
-    with open(f"{args.buildDirectoryFilePath}/pythonisedExpressions.json", "w") as fp:
-        json.dump(expressionDict, fp, indent=4)
+    with open(f"{args.buildDirectoryFilePath}/symbolDict.json", "w") as fp:
+        json.dump(symbolDict, fp, indent=4)
 
     matchingStages = [
         [
@@ -83,6 +70,7 @@ def pythonise_DRalgo(args):
         [args.veffNNLOFilePath] if args.loopOrder > 1 else [])
         for line in getLines(veff)
         ]
+    
     pertSymbols = {replaceGreekSymbols(symbol) 
                         for symbolSet in ("fourPointSymbols", "yukawaSymbols", "gaugeSymbols")
                         for symbol in getLinesJSON(args.lagranianVariablesFilePath)[symbolSet]
@@ -106,18 +94,12 @@ def pythonise_DRalgo(args):
         matchingStages,
         [replaceGreekSymbols(expr) for expr in getLines(args.boundedConditionsFilePath)],
         pertSymbols,
+        splitExpressions(getLines(args.betaFunctions4DFilePath)),
+        replaceGreekSymbols(getLines(args.hardScaleFilePath)[0])
     ) < 0):
         return -1
 
     return 0
-
-
-def splitExpressionsArray(expressions, allSymbols):
-    pythonisedExpressions = splitExpressions(expressions)
-    for expression in pythonisedExpressions:
-        expression["expression"]= replaceSymbolsWithIndices(expression["expression"], 
-                                                            allSymbols)
-    return pythonisedExpressions
 
 
 def splitExpressions(expressions):
@@ -147,11 +129,6 @@ def replaceGreekSymbols(string):
     
     return  re.sub(r'[\u0391-\u03A9\u03B1-\u03C9]', replaceGreekCharacter, string)
 
-def replaceSymbolsWithIndices(expression, symbols):
-    for idx, symbol in enumerate(symbols):
-        expression = expression.replace(symbol, f"params[{idx}]")
-    return expression
-
 
 class PythoniseMathematicaUnitTests(TestCase):
     def test_replaceGreekSymbols(self):
@@ -162,8 +139,3 @@ class PythoniseMathematicaUnitTests(TestCase):
             reference, [replaceGreekSymbols(sourceString) for sourceString in source]
         )
 
-    def test_subStringArray(self):
-        reference = "params[1]*params[0]"
-        source = "u*mu"
-        allSymbols = sorted(["u", "mu"], key=len, reverse =True)
-        self.assertEqual(reference, replaceSymbolsWithIndices(source, allSymbols))

@@ -30,6 +30,8 @@ def generateModules(
     matchingStages,
     boundedEqs,
     pertSymbols,
+    betaFunctions,
+    hardScaleEq,
 ):
     
     veffModule = generateVeffModule(
@@ -41,12 +43,22 @@ def generateModules(
         allSymbols,
         boundedEqs, 
     )
-
+    
     pertModule = generatePerturbativityModule(
         allSymbols,
         pertSymbols,
     )
 
+    betaFunctionModule = generateBetaFunctionModule(
+        allSymbols, 
+        betaFunctions
+    )
+
+    hardScaleModule = generateHardScaleModule(
+        allSymbols, 
+        hardScaleEq
+    )
+    
     computeMassesModule = generateComputeMassesModule(
         allSymbols,
         scalarMatricesExpression,
@@ -72,6 +84,8 @@ def generateModules(
         matchModule,
         boundedModule,
         pertModule,
+        betaFunctionModule,
+        hardScaleModule,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -95,14 +109,14 @@ def generateModules(
 
     cythonModulesDir = args.buildDirectoryFilePath
     
-    if (md5(evaluatePotentialModule.encode()).hexdigest() == getHash(f"{cythonModulesDir}/EvaluatePotential{loopOrder}.pyx") and
+    if (md5(evaluatePotentialModule.encode()).hexdigest() == getHash(f"{cythonModulesDir}/TrackVEVModules{loopOrder}.pyx") and
         md5(setupModule.encode()).hexdigest() == getHash(f"{cythonModulesDir}/Setup{loopOrder}.py") and
-        importlib.util.find_spec(f"EvaluatePotential{loopOrder}") is not None):
+        importlib.util.find_spec(f"TrackVEVModules{loopOrder}") is not None):
         
         printIfVerbose("Using previously compiled code", verbose)
         return 0
     
-    with open(f"{cythonModulesDir}/EvaluatePotential{loopOrder}.pyx", "w") as fp:
+    with open(f"{cythonModulesDir}/TrackVEVModules{loopOrder}.pyx", "w") as fp:
         fp.write(evaluatePotentialModule)
     
     with open(f"{cythonModulesDir}/Setup{loopOrder}.py", "w") as fp:
@@ -139,13 +153,13 @@ def generateSetupFile(
         from setuptools import setup, Extension
         from Cython.Build import cythonize
         extensions = [Extension(
-            "EvaluatePotential{{loopOrder}}", 
-            ["EvaluatePotential{{loopOrder}}.pyx"], 
+           "TrackVEVModules{{loopOrder}}", 
+            ["TrackVEVModules{{loopOrder}}.pyx"], 
             extra_compile_args = {{gccFlags}},
         )]
         
         setup(
-            name="Veff_cython",
+            name="TrackVEVModules{{loopOrder}}",
             ext_modules = cythonize(
                     extensions, 
                     compiler_directives={
@@ -236,6 +250,8 @@ def generateEvaluatePotentialModule(
     matchModule,
     boundedModule,
     pertModule,
+    betaFunctionModule,
+    hardScaleModule,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -360,8 +376,38 @@ def generateEvaluatePotentialModule(
         {{ boundedModule }}
 
         {{ pertModule }}
+        
+        {{ betaFunctionModule }}
     
+        {{ hardScaleModule }}
     """)).render(**locals())
+
+def generateBetaFunctionModule(allSymbols, betaFunctions):
+    betaFunctionSymbols = {eq["identifier"] for eq in betaFunctions}
+    return Environment().from_string(dedent("""\
+        cpdef object betaFunction(double RGScale, double [::1] params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+            cdef double {{symbol}}Buf 
+        {%- endfor %}
+        
+        {%- for eq in betaFunctions %}
+            {{eq.identifier}}Buf = {{eq.expression}}
+        {%- endfor %}
+            
+            cdef double RGScaleInv = 1.0/RGScale
+            cdef double paramsBuf[{{allSymbols|length}}]
+        
+        {%- for symbol in allSymbols %}
+        {%- if symbol in betaFunctionSymbols %}
+            paramsBuf[{{ loop.index0 }}] = RGScaleInv* {{symbol}}Buf
+        {%- else %}
+            paramsBuf[{{ loop.index0 }}] = 0 
+        {%- endif %}
+        {%- endfor %}
+            return paramsBuf 
+    """)).render(**locals())
+
 
 def generateVeffModule(veffExpressions, allSymbols):
     ## NOTE this is the one thing the can return complex
@@ -380,6 +426,17 @@ def generateVeffModule(veffExpressions, allSymbols):
             v+= {{expr}}
         {%- endfor %}
             return  v
+    """)).render(**locals())
+
+
+def generateHardScaleModule(allSymbols, hardScaleEq):
+    return Environment().from_string(dedent("""\
+        cpdef double hardScale(double [::1] params):
+        {%- for symbol in allSymbols %}
+            cdef double {{ symbol }} = params[{{ loop.index0 }}]
+        {%- endfor %}
+        
+            return {{ hardScaleEq }}
     """)).render(**locals())
 
 def commonSubExprElimination(veffExpressions):
