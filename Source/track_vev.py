@@ -25,10 +25,10 @@ class TrackVEV:
         self.correctVEVIndex = pythonisedExpressions["lagranianVariables"]["lagranianVariables"]["fieldSymbols"].index(correctVEV) if correctVEV else None
         
         
-        self.evaluatePotential = importlib.import_module(f"EvaluatePotential{loopOrder}").evaluatePotential_Python
-        self.findGlobalMinimumCython = importlib.import_module(f"EvaluatePotential{loopOrder}").findGlobalMinimum
-        self.betaFunction = importlib.import_module(f"EvaluatePotential{loopOrder}").betaFunction
-        self.hardScale = importlib.import_module(f"EvaluatePotential{loopOrder}").hardScale
+        self.evaluatePotential = importlib.import_module(f"TrackVEVModules{loopOrder}").evaluatePotential_Python
+        self.findGlobalMinimumCython = importlib.import_module(f"TrackVEVModules{loopOrder}").findGlobalMinimum
+        self.betaFunction = importlib.import_module(f"TrackVEVModules{loopOrder}").betaFunction
+        self.hardScale = importlib.import_module(f"TrackVEVModules{loopOrder}").hardScale
     
     def trackVEV(self, benchmark):
         minimizationResults = {
