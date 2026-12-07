@@ -58,6 +58,7 @@ def generateModules(
         allSymbols, 
         hardScaleEq
     )
+    
     computeMassesModule = generateComputeMassesModule(
         allSymbols,
         scalarMatricesExpression,
@@ -72,11 +73,6 @@ def generateModules(
     matchModule = generateMatchModule(
         allSymbols,
         matchingStages,
-    )
-    
-    matchModule = generateHardScaleModule(
-        allSymbols,
-        hardScaleEq,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
