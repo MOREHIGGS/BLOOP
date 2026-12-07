@@ -18,7 +18,7 @@ def generateModules(
     loopOrder,
     profile,
     allSymbols, 
-    scalarMatricesExpression,
+    scalarMatricesExpressions,
     scalarMassNames,
     scalarPermutationMatrix,
     scalarRotationMatrix,
@@ -33,59 +33,22 @@ def generateModules(
     betaFunctions,
     hardScaleEq,
 ):
-    
-    veffModule = generateVeffModule(
+    evaluatePotentialModule = generateEvaluatePotentialModule(
+        loopOrder,
+        allSymbols, 
+        fieldNames,
         veffExpressions, 
-        allSymbols
-    )
-
-    boundedModule = generateBoundedModule(
-        allSymbols,
-        boundedEqs, 
-    )
-    
-    pertModule = generatePerturbativityModule(
-        allSymbols,
-        pertSymbols,
-    )
-
-    betaFunctionModule = generateBetaFunctionModule(
-        allSymbols, 
-        betaFunctions
-    )
-
-    hardScaleModule = generateHardScaleModule(
-        allSymbols, 
-        hardScaleEq
-    )
-    
-    computeMassesModule = generateComputeMassesModule(
-        allSymbols,
-        scalarMatricesExpression,
+        scalarMatricesExpressions,
         scalarMassNames,
         scalarPermutationMatrix,
         scalarRotationMatrix,
         vectorMasses,
         vectorShorthands,
-        loopOrder,
-    )
-    
-    matchModule = generateMatchModule(
-        allSymbols,
         matchingStages,
-    )
-    
-    evaluatePotentialModule = generateEvaluatePotentialModule(
-        loopOrder,
-        allSymbols, 
-        fieldNames,
-        veffModule,
-        computeMassesModule,
-        matchModule,
-        boundedModule,
-        pertModule,
-        betaFunctionModule,
-        hardScaleModule,
+        boundedEqs, 
+        pertSymbols,
+        betaFunctions,
+        hardScaleEq,
         args.absLocalTolerance,
         args.absGlobalTolerance,
         args.relLocalTolerance,
@@ -174,84 +137,22 @@ def generateSetupFile(
         )
     """)).render(**locals())
     
-def generateBoundedModule(allSymbols, boundedEqs):
-    return Environment().from_string(dedent("""\
-        cdef bool checkBoundedEqs(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
-        
-        {%- for expr in boundedEqs %}
-            if not ({{expr}}):
-                return False
-        {%- endfor %}
-            return True 
-    """)).render(**locals())
-
-def generatePerturbativityModule(allSymbols, pertSymbols):
-    return Environment().from_string(dedent("""\
-        cdef bool checkPerturbativity(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
-        
-        {%- for sym in pertSymbols %}
-            if {{sym}} > 4*{{pi}}:
-                return False
-        {%- endfor %}
-            return True 
-    """)).render(**locals(), pi=pi)
-
-def generateMatchModule(allSymbols, matchingStages):
-    ## Consider removing unnecessary buffering for temporal scalars and 
-    ## only unpack/pack needed symbols,
-    ## at time of writing makes no (measurable) difference to performance
-    return Environment().from_string(dedent("""\
-        cdef void match(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-            cdef double {{ symbol }}Buf 
-        {%- endfor %}
-        
-        {%- for matchingEqs in matchingStages %}
-        
-        {#  Only the matching equations need buffering, not RGEs
-            So we exploit that we match, then apply RGEs to split
-            based on index being odd/even the need to buffer #}    
-        {%- if loop.index0 % 2 == 0 %}
-        
-        {%- for eq in matchingEqs %}
-            {{eq.identifier}}Buf = {{eq.expression}}
-        {%- endfor %}
-        
-        {%- for eq in matchingEqs %}
-            {{eq.identifier}} = {{eq.identifier}}Buf 
-        {%- endfor %}
-        
-        {%- else %}
-        {%- for eq in matchingEqs %}
-            {{eq.identifier}} = {{eq.expression}}
-        {%- endfor %}
-        
-        {%- endif %}
-        {%- endfor %}
-        
-        {%- for symbol in allSymbols %}
-            params[{{ loop.index0 }}] = {{ symbol }}
-        {%- endfor %}
-    """)).render(**locals())
-
 def generateEvaluatePotentialModule(
     loopOrder, 
     allSymbols, 
     fieldNames, 
-    veffSubModules, 
-    computeMassesModule,
-    matchModule,
-    boundedModule,
-    pertModule,
-    betaFunctionModule,
-    hardScaleModule,
+    veffExpressions, 
+    scalarMatricesExpressions,
+    scalarMassNames,
+    scalarPermutationMatrix,
+    scalarRotationMatrix,
+    vectorMasses,
+    vectorShorthands,
+    matchingStages,
+    boundedEqs, 
+    pertSymbols,
+    betaFunctions,
+    hardScaleEq,
     absLocalTol,
     absGlobalTol,
     relLocalTol,
@@ -259,11 +160,38 @@ def generateEvaluatePotentialModule(
     lowerBounds,
     upperBounds,
 ):
-    globalAlgorithm = nlopt.GN_DIRECT_NOSCAL
-    localAlgorithm = nlopt.LN_BOBYQA
-    numberOfFields = len(fieldNames) 
+    veffExprs, subExprAssignment = commonSubExprElimination(veffExpressions)
 
+    ## Proving this works is left as an excerise for the reader :)    
+    scalarMassMatrixSizes = [int(-0.5 +sqrt(1+8*len(expressions))/2) for expressions in scalarMatricesExpressions ]
+    ## TODO move this to helper
+    eigenvalueAssignment = []
+    
+    for idxSym, symbol in enumerate(scalarMassNames):
+        idxShift = 0
+        for idxSize, n in enumerate(scalarMassMatrixSizes):
+            if idxSym < n + idxShift:
+                eigenvalueAssignment.append((symbol, idxSym - idxShift, idxSize))
+                break
+            idxShift += n
+
+    bEigenVectors = 0 if loopOrder ==1 else 1
+    
     return Environment().from_string(dedent("""\
+        {% macro unpackParams(symbols, array="params") -%}
+        {% for symbol in symbols -%}
+            cdef double {{ symbol }} = {{ array }}[{{ loop.index0 }}]
+        {% endfor %}
+        {%- endmacro %} 
+
+        {% macro unpackParamsBuf(symbols, array="params") -%}
+        {% for symbol in symbols -%}
+            cdef double {{ symbol }} = {{ array }}[{{ loop.index0 }}]
+        cdef double {{ symbol }}Buf
+        {% endfor %}
+        {%- endmacro %} 
+
+
         from libc.complex cimport csqrt, clog
         from libc.math cimport log, sqrt
         cimport cython
@@ -354,12 +282,15 @@ def generateEvaluatePotentialModule(
             nlopt_destroy(optLocal)
             return list(vevLocation), evaluatePotential_C(&vevLocation[0], &parameters[0])
 
+        ############################################################
         cdef double evaluatePotential_NLopt(unsigned int n, double *fields, double *grad, void *parameters) noexcept:
             return evaluatePotential_C(&fields[0], <double*>parameters).real
 
+        ############################################################
         cpdef complex evaluatePotential_Python(double[::1] fields, double[::1] parameters):
                 return evaluatePotential_C(&fields[0], &parameters[0])
 
+        ############################################################
         cdef complex evaluatePotential_C(double *fields, double *parameters):
         {% for name in fieldNames %}
                 parameters[{{ allSymbols.index(name) }}] = fields[{{ loop.index0 }}]
@@ -367,29 +298,73 @@ def generateEvaluatePotentialModule(
                 computeMasses(parameters)
                 return veff(parameters)
 
-        {{computeMassesModule}}
 
-        {{ veffSubModules }}
-
-        {{ matchModule }}
+        ############################################################
+        cpdef double hardScale(double [::1] params):
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
         
-        {{ boundedModule }}
+            return {{ hardScaleEq }}
 
-        {{ pertModule }}
         
-        {{ betaFunctionModule }}
-    
-        {{ hardScaleModule }}
-    """)).render(**locals())
-
-def generateBetaFunctionModule(allSymbols, betaFunctions):
-    betaFunctionSymbols = {eq["identifier"] for eq in betaFunctions}
-    return Environment().from_string(dedent("""\
-        cpdef object betaFunction(double RGScale, double [::1] params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-            cdef double {{symbol}}Buf 
+        ############################################################
+        ## Consider removing unnecessary buffering for temporal scalars and 
+        ## only unpack/pack needed symbols,
+        ## at time of writing makes no (measurable) difference to performance
+        cdef void match(double *params):
+            {{ unpackParamsBuf(allSymbols) | trim | indent(4) }}
+        
+        {%- for matchingEqs in matchingStages %}
+        
+        {#  Only the matching equations need buffering, not RGEs
+            So we exploit that we match, then apply RGEs to split
+            based on index being odd/even the need to buffer #}    
+        {%- if loop.index0 % 2 == 0 %}
+        
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}}Buf = {{eq.expression}}
         {%- endfor %}
+        
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}} = {{eq.identifier}}Buf 
+        {%- endfor %}
+        
+        {%- else %}
+        {%- for eq in matchingEqs %}
+            {{eq.identifier}} = {{eq.expression}}
+        {%- endfor %}
+        
+        {%- endif %}
+        {%- endfor %}
+        
+        {%- for symbol in allSymbols %}
+            params[{{ loop.index0 }}] = {{ symbol }}
+        {%- endfor %}
+        
+        ############################################################
+        cdef bool checkBoundedEqs(double *params):
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
+        
+        {%- for expr in boundedEqs %}
+            if not ({{expr}}):
+                return False
+        {%- endfor %}
+            return True 
+
+        
+        ############################################################
+        cdef bool checkPerturbativity(double *params):
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
+        
+        {%- for sym in pertSymbols %}
+            if {{sym}} > 4*{{pi}}:
+                return False
+        {%- endfor %}
+            return True 
+        
+        
+        ############################################################
+        cpdef object betaFunction(double RGScale, double [::1] params):
+            {{ unpackParamsBuf(allSymbols) | trim | indent(4) }}
         
         {%- for eq in betaFunctions %}
             {{eq.identifier}}Buf = {{eq.expression}}
@@ -406,116 +381,18 @@ def generateBetaFunctionModule(allSymbols, betaFunctions):
         {%- endif %}
         {%- endfor %}
             return paramsBuf 
-    """)).render(**locals())
 
-
-def generateVeffModule(veffExpressions, allSymbols):
-    ## NOTE this is the one thing the can return complex
-    veffExprs, subExprAssignment = commonSubExprElimination(veffExpressions)
-
-    return Environment().from_string(dedent("""\
-        cdef double complex veff(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
-        {%- for expr in subExprAssignment %}
-            {{expr}}
-        {%- endfor %}
-            cdef double complex v = 0.0
-        {%- for expr in veffExprs %}
-            v+= {{expr}}
-        {%- endfor %}
-            return  v
-    """)).render(**locals())
-
-
-def generateHardScaleModule(allSymbols, hardScaleEq):
-    return Environment().from_string(dedent("""\
-        cpdef double hardScale(double [::1] params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
-        
-            return {{ hardScaleEq }}
-    """)).render(**locals())
-
-def commonSubExprElimination(veffExpressions):
-    def findSubExpr(string, sub, start):
-        indices = []
-        while True:
-            index = string.find(sub, start)
-            if index == -1:
-                break
-            indices.append(index)
-            start = index + 1
-        return indices
-    ## sqrt and logs are expensive so compute them once and reuse them
-    ## in theory the compiler should do this already but given how large NNLO is
-    ## I believe the compiler is skipping some optimisations
-    ## Currently this has no measurable impact on perfomance. 
-    ## Probably because we are memory bound
-    functions = ["csqrt","clog"]
-    subExprAssignment = []
-    
-    for function in functions:
-        subExprDict = defaultdict(int)
-        for expr in veffExpressions:
-            subExprIndices = findSubExpr(expr, function, 0)
-            for idx in subExprIndices:
-                ## Find all ) after the sub expression
-                closeIndices = findSubExpr(expr, ")", idx)
-                ## Find a sub string where #( = #) so that we have a whole sub expression
-                ## This ensures we capture properly something like log(T/sqrt(x) + (x*x*x)) 
-                for idxclose in closeIndices:
-                    if expr[idx: idxclose+1].count("(") == expr[idx: idxclose+1].count(")"):
-                        break
-                    
-                subExprDict[expr[idx : idxclose+1]] += 1
-        
-        for idx, (subExpr, exprCount) in enumerate(subExprDict.items()):
-            if exprCount > 2:
-                subExprAssignment.append(f"cdef double complex {function}{idx} = {subExpr}")
-                for idx2, expr in enumerate(veffExpressions):
-                    veffExpressions[idx2]= expr.replace(subExpr, f"{function}{idx}")
-    
-    return veffExpressions, subExprAssignment
-
-def generateComputeMassesModule(
-    allSymbols, 
-    scalarMatricesExpressions,
-    scalarMassNames,
-    scalarPermutationMatrix,
-    scalarRotationMatrix,
-    vectorMasses,
-    vectorShorthands,
-    loopOrder,
-):
-    ## Proving this works is left as an excerise for the reader :)    
-    scalarMassMatrixSizes = [int(-0.5 +sqrt(1+8*len(expressions))/2) for expressions in scalarMatricesExpressions ]
-    ## TODO move this to helper
-    eigenvalueAssignment = []
-    
-    for idxSym, symbol in enumerate(scalarMassNames):
-        idxShift = 0
-        for idxSize, n in enumerate(scalarMassMatrixSizes):
-            if idxSym < n + idxShift:
-                eigenvalueAssignment.append((symbol, idxSym - idxShift, idxSize))
-                break
-            idxShift += n
-
-    bEigenVectors = 0 if loopOrder ==1 else 1
-
-    return Environment().from_string(dedent("""\
+        ############################################################
         ## DEV note: netlib.org hosts documention for lapack/blas
         ## DEV note: REMINDER THAT FORTRAN IS TRANPOSE RELATIVE TO C
         from scipy.linalg.cython_lapack cimport dsyevd
         from scipy.linalg.cython_blas cimport dgemm
 
         cdef void computeMasses(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
+            
             cdef int info
+        
         {%- for scalarMatrixExpressions in scalarMatricesExpressions %}
             {%- set i = loop.index0 %}
             {%- set n = scalarMassMatrixSizes[loop.index0] %}
@@ -597,5 +474,66 @@ def generateComputeMassesModule(
         {%- for expression in vectorShorthands %}
             params[{{allSymbols.index(expression.identifier)}}] = {{ expression.expression }}
         {%- endfor %}
-    """)).render(**locals())
+    
+        ############################################################
+        cdef double complex veff(double *params):
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
+        
+        {%- for expr in subExprAssignment %}
+            {{expr}}
+        {%- endfor %}
+            cdef double complex v = 0.0
+        {%- for expr in veffExprs %}
+            v+= {{expr}}
+        {%- endfor %}
+            return  v
+    """)).render(
+    globalAlgorithm = nlopt.GN_DIRECT_NOSCAL,
+    localAlgorithm = nlopt.LN_BOBYQA,
+    numberOfFields = len(fieldNames),
+    betaFunctionSymbols = {eq["identifier"] for eq in betaFunctions},
+    pi = pi,
+    **locals()
+)
+
+def commonSubExprElimination(veffExpressions):
+    def findSubExpr(string, sub, start):
+        indices = []
+        while True:
+            index = string.find(sub, start)
+            if index == -1:
+                break
+            indices.append(index)
+            start = index + 1
+        return indices
+    ## sqrt and logs are expensive so compute them once and reuse them
+    ## in theory the compiler should do this already but given how large NNLO is
+    ## I believe the compiler is skipping some optimisations
+    ## Currently this has no measurable impact on perfomance. 
+    ## Probably because we are memory bound
+    functions = ["csqrt","clog"]
+    subExprAssignment = []
+    
+    for function in functions:
+        subExprDict = defaultdict(int)
+        for expr in veffExpressions:
+            subExprIndices = findSubExpr(expr, function, 0)
+            for idx in subExprIndices:
+                ## Find all ) after the sub expression
+                closeIndices = findSubExpr(expr, ")", idx)
+                ## Find a sub string where #( = #) so that we have a whole sub expression
+                ## This ensures we capture properly something like log(T/sqrt(x) + (x*x*x)) 
+                for idxclose in closeIndices:
+                    if expr[idx: idxclose+1].count("(") == expr[idx: idxclose+1].count(")"):
+                        break
+                    
+                subExprDict[expr[idx : idxclose+1]] += 1
+        
+        for idx, (subExpr, exprCount) in enumerate(subExprDict.items()):
+            if exprCount > 2:
+                subExprAssignment.append(f"cdef double complex {function}{idx} = {subExpr}")
+                for idx2, expr in enumerate(veffExpressions):
+                    veffExpressions[idx2]= expr.replace(subExpr, f"{function}{idx}")
+    
+    return veffExpressions, subExprAssignment
 
