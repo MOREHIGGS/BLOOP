@@ -43,6 +43,7 @@ def generateModules(
         allSymbols,
         boundedEqs, 
     )
+    
     pertModule = generatePerturbativityModule(
         allSymbols,
         pertSymbols,
@@ -67,6 +68,11 @@ def generateModules(
     matchModule = generateMatchModule(
         allSymbols,
         matchingStages,
+    )
+    
+    matchModule = generateHardScaleModule(
+        allSymbols,
+        hardScaleEq,
     )
     
     evaluatePotentialModule = generateEvaluatePotentialModule(
@@ -253,7 +259,6 @@ def generateEvaluatePotentialModule(
     lowerBounds,
     upperBounds,
 ):
-
     globalAlgorithm = nlopt.GN_DIRECT_NOSCAL
     localAlgorithm = nlopt.LN_BOBYQA
     numberOfFields = len(fieldNames) 
@@ -374,6 +379,11 @@ def generateEvaluatePotentialModule(
         
         {{ betaFunctionModule }}
     
+        {{ hardScaleModule }} 
+    """)).render(**locals())
+
+
+def generateHardScaleModule(allSymbols, hardScaleEq):
         cpdef double hardScale(double [::1] params):
         {%- for symbol in allSymbols %}
             cdef double {{ symbol }} = params[{{ loop.index0 }}]
@@ -381,7 +391,8 @@ def generateEvaluatePotentialModule(
         
             return {{ hardScaleEq }}
 
-    """)).render(**locals())
+
+
 
 def generateBetaFunctionModule(allSymbols, betaFunctions):
     betaFunctionSymbols = {eq["identifier"] for eq in betaFunctions}
