@@ -103,14 +103,14 @@ def generateModules(
 
     cythonModulesDir = args.buildDirectoryFilePath
     
-    if (md5(evaluatePotentialModule.encode()).hexdigest() == getHash(f"{cythonModulesDir}/EvaluatePotential{loopOrder}.pyx") and
+    if (md5(evaluatePotentialModule.encode()).hexdigest() == getHash(f"{cythonModulesDir}/TrackVEVModules{loopOrder}.pyx") and
         md5(setupModule.encode()).hexdigest() == getHash(f"{cythonModulesDir}/Setup{loopOrder}.py") and
-        importlib.util.find_spec(f"EvaluatePotential{loopOrder}") is not None):
+        importlib.util.find_spec(f"TrackVEVModules{loopOrder}") is not None):
         
         printIfVerbose("Using previously compiled code", verbose)
         return 0
     
-    with open(f"{cythonModulesDir}/EvaluatePotential{loopOrder}.pyx", "w") as fp:
+    with open(f"{cythonModulesDir}/TrackVEVModules{loopOrder}.pyx", "w") as fp:
         fp.write(evaluatePotentialModule)
     
     with open(f"{cythonModulesDir}/Setup{loopOrder}.py", "w") as fp:
@@ -147,13 +147,13 @@ def generateSetupFile(
         from setuptools import setup, Extension
         from Cython.Build import cythonize
         extensions = [Extension(
-            "EvaluatePotential{{loopOrder}}", 
-            ["EvaluatePotential{{loopOrder}}.pyx"], 
+           "TrackVEVModules{{loopOrder}}", 
+            ["TrackVEVModules{{loopOrder}}.pyx"], 
             extra_compile_args = {{gccFlags}},
         )]
         
         setup(
-            name="Veff_cython",
+            name="TrackVEVModules{{loopOrder}}",
             ext_modules = cythonize(
                     extensions, 
                     compiler_directives={
