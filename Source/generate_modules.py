@@ -178,6 +178,20 @@ def generateEvaluatePotentialModule(
     bEigenVectors = 0 if loopOrder ==1 else 1
     
     return Environment().from_string(dedent("""\
+        {% macro unpackParams(symbols, array="params") -%}
+        {% for symbol in symbols -%}
+            cdef double {{ symbol }} = {{ array }}[{{ loop.index0 }}]
+        {% endfor %}
+        {%- endmacro %} 
+
+        {% macro unpackParamsBuf(symbols, array="params") -%}
+        {% for symbol in symbols -%}
+            cdef double {{ symbol }} = {{ array }}[{{ loop.index0 }}]
+        cdef double {{ symbol }}Buf
+        {% endfor %}
+        {%- endmacro %} 
+
+
         from libc.complex cimport csqrt, clog
         from libc.math cimport log, sqrt
         cimport cython
@@ -287,9 +301,7 @@ def generateEvaluatePotentialModule(
 
         ############################################################
         cpdef double hardScale(double [::1] params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
         
             return {{ hardScaleEq }}
 
@@ -299,10 +311,7 @@ def generateEvaluatePotentialModule(
         ## only unpack/pack needed symbols,
         ## at time of writing makes no (measurable) difference to performance
         cdef void match(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-            cdef double {{ symbol }}Buf 
-        {%- endfor %}
+            {{ unpackParamsBuf(allSymbols) | trim | indent(4) }}
         
         {%- for matchingEqs in matchingStages %}
         
@@ -333,9 +342,7 @@ def generateEvaluatePotentialModule(
         
         ############################################################
         cdef bool checkBoundedEqs(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
         
         {%- for expr in boundedEqs %}
             if not ({{expr}}):
@@ -346,9 +353,7 @@ def generateEvaluatePotentialModule(
         
         ############################################################
         cdef bool checkPerturbativity(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
         
         {%- for sym in pertSymbols %}
             if {{sym}} > 4*{{pi}}:
@@ -359,10 +364,7 @@ def generateEvaluatePotentialModule(
         
         ############################################################
         cpdef object betaFunction(double RGScale, double [::1] params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-            cdef double {{symbol}}Buf 
-        {%- endfor %}
+            {{ unpackParamsBuf(allSymbols) | trim | indent(4) }}
         
         {%- for eq in betaFunctions %}
             {{eq.identifier}}Buf = {{eq.expression}}
@@ -387,10 +389,10 @@ def generateEvaluatePotentialModule(
         from scipy.linalg.cython_blas cimport dgemm
 
         cdef void computeMasses(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
+            
             cdef int info
+        
         {%- for scalarMatrixExpressions in scalarMatricesExpressions %}
             {%- set i = loop.index0 %}
             {%- set n = scalarMassMatrixSizes[loop.index0] %}
@@ -475,9 +477,8 @@ def generateEvaluatePotentialModule(
     
         ############################################################
         cdef double complex veff(double *params):
-        {%- for symbol in allSymbols %}
-            cdef double {{ symbol }} = params[{{ loop.index0 }}]
-        {%- endfor %}
+            {{ unpackParams(allSymbols) | trim | indent(4) }}
+        
         {%- for expr in subExprAssignment %}
             {{expr}}
         {%- endfor %}
