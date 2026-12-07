@@ -47,7 +47,7 @@ class TrackVEV:
             if key == "RGScale":
                 continue
             params[self.allSymbols.index(key)] = value
-        
+ 
         ## Does this make sense if user RGScale > 7.3TMax? Idk why someone might do this though
         muRange = np.linspace(
             benchmark["lagranianParameters"]["RGScale"],
