@@ -41,10 +41,16 @@ def loopBenchmarks(args):
                 if firstBm <= benchmark["bmNumber"] <= lastBm:
                     yield benchmark
 
-
     def streamResultsOut(resultsGenerator, outputFilePath):
         with open(outputFilePath, "w") as fp:
-            json.dump(list(resultsGenerator), fp, indent=2)
+            fp.write("[\n")
+            newLine = ""
+            for result in resultsGenerator:
+                if not result["failureReason"] and result["strong"]:
+                    text = json.dumps(result, indent=2)
+                    fp.write(newLine + text)
+                    newLine = ",\n"
+            fp.write("\n]\n")
 
     def doBenchmarkWrapper(benchmark):
         ## Maybe make these explicit func args instead of pulling from outside func scope
@@ -72,7 +78,7 @@ def loopBenchmarks(args):
             doBenchmarkWrapper(benchmark)
             for benchmark in tqdm(benchmarkGenerator)
         )
-
+        
         streamResultsOut(
             resultsGenerator,
             scanResultsPath,
