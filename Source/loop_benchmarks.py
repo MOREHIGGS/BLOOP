@@ -46,10 +46,9 @@ def loopBenchmarks(args):
             fp.write("[\n")
             newLine = ""
             for result in resultsGenerator:
-                if not result["failureReason"] and result["strong"]:
-                    text = json.dumps(result, indent=2)
-                    fp.write(newLine + text)
-                    newLine = ",\n"
+                text = json.dumps(result, indent=2)
+                fp.write(newLine + text)
+                newLine = ",\n"
             fp.write("\n]\n")
 
     def doBenchmarkWrapper(benchmark):
