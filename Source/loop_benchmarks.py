@@ -48,6 +48,7 @@ def loopBenchmarks(args):
             for result in resultsGenerator:
                 text = json.dumps(result, indent=2)
                 fp.write(newLine + text)
+                fp.flush()
                 newLine = ",\n"
             fp.write("\n]\n")
 
