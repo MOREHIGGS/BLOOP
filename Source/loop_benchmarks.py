@@ -70,6 +70,7 @@ def loopBenchmarks(args):
                 total = args.numBenchmarks,
                 desc = "Computing thermal history",
                 unit = "bm",
+                smoothing = 0.1,
             )
 
 
